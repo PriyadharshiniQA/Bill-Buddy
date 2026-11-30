@@ -2,10 +2,9 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart';
-import 'package:sqflite_common_ffi/sqflite_common_ffi.dart';
-import 'package:sqflite_common_ffi/sqflite_common_ffi.dart' as mobile;
-import 'package:sqflite_common_ffi/sqflite_common_ffi.dart' as ffi;
+import 'package:sqflite/sqflite.dart' as mobile;
 
+import 'package:sqflite_common_ffi/sqflite_ffi.dart' as ffi;
 
 class DatabaseTable {
   /*Singleton object - means create one object from the entitre class using internal constructor . 
@@ -20,7 +19,7 @@ class DatabaseTable {
   Check already have database, 'yes' means returning the existing database or move next step.
   */
 
-  Future<Database> get database async {
+  Future<mobile.Database> get database async {
     if (_database != null) {
       print("loading the old db");
       return _database!;
@@ -36,59 +35,55 @@ class DatabaseTable {
   */
 
   Future<mobile.Database> _initDatabase() async {
-
-  /* Windows database.It can execute current platform and windows platform are same.
+    /* Windows database.It can execute current platform and windows platform are same.
   In windows, normal SQFlite implementation can't be used.
   So initialize the FFI(Foreign Function Interface) implementation. 
   so it configure the datafactory for windows*/
 
-  if (defaultTargetPlatform == TargetPlatform.windows) {
+    if (defaultTargetPlatform == TargetPlatform.windows) {
+      ffi.sqfliteFfiInit();
 
-    mobile.sqfliteFfiInit();
+      ffi.databaseFactory = ffi.databaseFactoryFfi;
 
-    ffi.databaseFactory = ffi.databaseFactoryFfi;
+      final dbFolder = Directory(r'dataNew\database');
 
-    final dbFolder = Directory(r'D:\Database Creation');
+      if (!await dbFolder.exists()) {
+        await dbFolder.create(recursive: true);
+      }
 
-    if (!await dbFolder.exists()) {
-      await dbFolder.create(recursive: true);
+      final dbPath = join(dbFolder.path, 'billbox.db');
+
+      print("Windows Database Path: $dbPath");
+
+      return await ffi.databaseFactory.openDatabase(
+        dbPath,
+        options: mobile.OpenDatabaseOptions(
+          version: 1,
+          onConfigure: (db) async {
+            await db.execute("PRAGMA foreign_keys = ON");
+          },
+          onCreate: _createTables,
+        ),
+      );
     }
+    // Android mobile database.Download packages in terminal flutter pub add sqflite  . it helps to run the app in android
+    else {
+      final dbFolder = await mobile.getDatabasesPath();
 
-    final dbPath = join(dbFolder.path, 'billbox.db');
+      final dbPath = join(dbFolder, 'billbox.db');
 
-    print("Windows Database Path: $dbPath");
+      print("Mobile Database Path: $dbPath");
 
-    return await ffi.databaseFactory.openDatabase(
-      dbPath,
-      options: mobile.OpenDatabaseOptions(
+      return await mobile.openDatabase(
+        dbPath,
         version: 1,
         onConfigure: (db) async {
           await db.execute("PRAGMA foreign_keys = ON");
         },
         onCreate: _createTables,
-      ),
-    );
+      );
+    }
   }
-
-  // Android mobile database.Download packages in terminal flutter pub add sqflite  . it helps to run the app in android
-  else {
-
-    final dbFolder = await mobile.getDatabasesPath();
-
-    final dbPath = join(dbFolder, 'billbox.db');
-
-    print("Mobile Database Path: $dbPath");
-
-    return await mobile.openDatabase(
-      dbPath,
-      version: 1,
-      onConfigure: (db) async {
-        await db.execute("PRAGMA foreign_keys = ON");
-      },
-      onCreate: _createTables,
-    );
-  }
-}
 
   //create all tables
   Future<void> _createTables(mobile.Database db, int version) async {

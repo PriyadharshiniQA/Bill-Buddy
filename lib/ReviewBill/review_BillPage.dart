@@ -1,4 +1,3 @@
-
 import 'package:billbuddy/ReviewBill/quantity_dialog.dart';
 import 'package:billbuddy/ReviewBill/review_BillList.dart';
 import 'package:billbuddy/ReviewBill/review_BillService.dart';
@@ -22,7 +21,6 @@ class ReviewBillpage extends StatefulWidget {
 }
 
 class _ReviewBillpageState extends State<ReviewBillpage> {
-
   final ReviewBillService service = ReviewBillService();
 
   String selectedBillMode = '';
@@ -45,17 +43,13 @@ class _ReviewBillpageState extends State<ReviewBillpage> {
       activePaymentModes = result;
 
       if (result.isNotEmpty) {
-        selectedBillMode =
-            result.first['Bill_Mode_Name'].toString();
+        selectedBillMode = result.first['Bill_Mode_Name'].toString();
       }
     });
   }
 
   // Edit item quantity
-  Future<void> editItemQuantity(
-    Map<String, dynamic> item,
-  ) async {
-
+  Future<void> editItemQuantity(Map<String, dynamic> item) async {
     final updatedQty = await QuantityDialog.show(
       context: context,
       itemName: item['Item_Name'].toString(),
@@ -74,6 +68,14 @@ class _ReviewBillpageState extends State<ReviewBillpage> {
     });
   }
 
+  // Calculate total amount
+  double get totalAmount {
+    return widget.selectedItems.fold(0.0, (sum, item) {
+      return sum +
+          (item['Quantity'] as int) * (item['Price'] as num).toDouble();
+    });
+  }
+
   // Delete item
   void deleteItem(int index) {
     setState(() {
@@ -81,18 +83,8 @@ class _ReviewBillpageState extends State<ReviewBillpage> {
     });
   }
 
-  // Calculate total amount
-  double get totalAmount {
-    return widget.selectedItems.fold(0.0, (sum, item) {
-      return sum +
-          (item['Quantity'] as int) *
-          (item['Price'] as num).toDouble();
-    });
-  }
-
   // Save bill
   Future<void> _saveBill() async {
-
     // Check selected items
     if (widget.selectedItems.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -105,9 +97,7 @@ class _ReviewBillpageState extends State<ReviewBillpage> {
     }
 
     // Check payment mode
-    if (selectedBillMode.isEmpty ||
-        activePaymentModes.isEmpty) {
-
+    if (selectedBillMode.isEmpty || activePaymentModes.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Please add a Payment Mode'),
@@ -119,12 +109,9 @@ class _ReviewBillpageState extends State<ReviewBillpage> {
     }
 
     try {
-
       // Get selected payment mode
       final selectedPayment = activePaymentModes.firstWhere(
-        (payment) =>
-            payment['Bill_Mode_Name'].toString() ==
-            selectedBillMode,
+        (payment) => payment['Bill_Mode_Name'].toString() == selectedBillMode,
       );
 
       int billModeId = selectedPayment['Bill_Mode_Id'] as int;
@@ -147,123 +134,123 @@ class _ReviewBillpageState extends State<ReviewBillpage> {
       );
 
       Navigator.pop(context, true);
-
     } catch (e) {
-
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Error: $e'),
-        ),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Error: $e')));
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color.fromARGB(255, 234, 234, 234),
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) {
+          Navigator.pop(context, widget.selectedItems);
+        }
+      },
 
-      appBar: AppBar(
+      child: Scaffold(
         backgroundColor: const Color.fromARGB(255, 234, 234, 234),
 
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+        appBar: AppBar(
+          backgroundColor: const Color.fromARGB(255, 234, 234, 234),
 
-            Text(
-              'Review Bill',
-              style: GoogleFonts.poppins(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
+          title: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Review Bill',
+                style: GoogleFonts.poppins(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
-            ),
 
-            Text(
-              'Bill No: ${widget.billNo}',
-              style: GoogleFonts.poppins(fontSize: 13),
-            ),
+              Text(
+                'Bill No: ${widget.billNo}',
+                style: GoogleFonts.poppins(fontSize: 13),
+              ),
 
-            const SizedBox(height: 3),
+              const SizedBox(height: 3),
 
-            Text(
-              'Date: ${DateTime.now().day}/${DateTime.now().month}/${DateTime.now().year}',
-              style: const TextStyle(fontSize: 13),
-            ),
-          ],
+              Text(
+                'Date: ${DateTime.now().day}/${DateTime.now().month}/${DateTime.now().year}',
+                style: const TextStyle(fontSize: 13),
+              ),
+            ],
+          ),
         ),
-      ),
 
-      body: Padding(
-        padding: const EdgeInsets.all(15),
+        body: Padding(
+          padding: const EdgeInsets.all(15),
 
-        child: Column(
-          children: [
+          child: Column(
+            children: [
+              // Item List and Payment Modes
+              Expanded(
+                child: ReviewBillList(
+                  selectedItems: widget.selectedItems,
+                  paymentModes: activePaymentModes,
+                  selectedBillMode: selectedBillMode,
 
-            // Total Amount
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
+                  onEdit: editItemQuantity,
+                  onDelete: deleteItem,
 
-                Text(
-                  'Total',
-                  style: GoogleFonts.poppins(
-                    fontSize: 14,
-                    color: const Color.fromARGB(255, 71, 71, 71),
-                  ),
+                  onModeSelected: (mode) {
+                    setState(() {
+                      selectedBillMode = mode;
+                    });
+                  },
                 ),
-
-                Text(
-                  '₹${totalAmount.toStringAsFixed(2)}',
-                  style: GoogleFonts.poppins(
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.black,
-                  ),
-                ),
-              ],
-            ),
-
-            const SizedBox(height: 15),
-
-            // Item List and Payment Modes
-            Expanded(
-              child: ReviewBillList(
-                selectedItems: widget.selectedItems,
-                paymentModes: activePaymentModes,
-                selectedBillMode: selectedBillMode,
-
-                onEdit: editItemQuantity,
-                onDelete: deleteItem,
-
-                onModeSelected: (mode) {
-                  setState(() {
-                    selectedBillMode = mode;
-                  });
-                },
               ),
-            ),
 
-            const SizedBox(height: 15),
+              const SizedBox(height: 15),
 
-            // Save Bill Button
-            SizedBox(
-              width: double.infinity,
-              height: 50,
+              // Total Amount
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Total',
+                    style: GoogleFonts.poppins(
+                      fontSize: 14,
+                      color: const Color.fromARGB(255, 71, 71, 71),
+                    ),
+                  ),
 
-              child: ElevatedButton(
-                onPressed: _saveBill,
-
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.indigo,
-                  foregroundColor: Colors.white,
-                ),
-
-                child: const Text('Save Bill'),
+                  Text(
+                    '₹${totalAmount.toStringAsFixed(2)}',
+                    style: GoogleFonts.poppins(
+                      fontSize: 24,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.black,
+                    ),
+                  ),
+                ],
               ),
-            ),
-          ],
+              const SizedBox(height: 15),
+
+              // Save Bill Button
+              SizedBox(
+                width: double.infinity,
+                height: 50,
+
+                child: ElevatedButton(
+                  onPressed: _saveBill,
+
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.indigo,
+                    foregroundColor: Colors.white,
+                  ),
+
+                  child: const Text('Save Bill'),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

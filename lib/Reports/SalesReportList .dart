@@ -1,5 +1,3 @@
-
-
 import 'package:billbuddy/DatabaseTable/database_table.dart';
 import 'package:billbuddy/Reports/BillDetailPage.dart';
 import 'package:flutter/material.dart';
@@ -22,33 +20,31 @@ class SalesReportList extends StatefulWidget {
 }
 
 class _SalesReportListState extends State<SalesReportList> {
-
   // Bill Header List
   List<Map<String, dynamic>> billHeaderList = [];
 
   bool isLoading = false;
 
+  double totalSalesAmount = 0;
+
   @override
   void initState() {
     super.initState();
-    getSalesReport();
-  }
 
-  // Reload when date or payment mode changes
-  @override
-  void didUpdateWidget(covariant SalesReportList oldWidget) {
-    super.didUpdateWidget(oldWidget);
-
-    if (oldWidget.fromDate != widget.fromDate ||
-        oldWidget.toDate != widget.toDate ||
-        oldWidget.selectedPaymentMode != widget.selectedPaymentMode) {
-      getSalesReport();
-    }
+    // Initially Current Date Report Load
+    getSalesReport(
+      fromDate: DateTime.now(),
+      toDate: DateTime.now(),
+      paymentMode: 'All',
+    );
   }
 
   // Get Sales Report
-  Future<void> getSalesReport() async {
-
+  Future<void> getSalesReport({
+    required DateTime fromDate,
+    required DateTime toDate,
+    required String paymentMode,
+  }) async {
     setState(() {
       isLoading = true;
     });
@@ -56,18 +52,21 @@ class _SalesReportListState extends State<SalesReportList> {
     try {
       final db = await DatabaseTable.instance.database;
 
+      // Start Date
       DateTime startDate = DateTime(
-        widget.fromDate.year,
-        widget.fromDate.month,
-        widget.fromDate.day,
+        fromDate.year,
+        fromDate.month,
+        fromDate.day,
       );
 
+      // End Date
       DateTime endDate = DateTime(
-        widget.toDate.year,
-        widget.toDate.month,
-        widget.toDate.day,
+        toDate.year,
+        toDate.month,
+        toDate.day,
       ).add(const Duration(days: 1));
 
+      // SQL Query
       final result = await db.rawQuery(
         '''
         SELECT
@@ -87,32 +86,40 @@ class _SalesReportListState extends State<SalesReportList> {
         WHERE B.Bill_Date >= ?
         AND B.Bill_Date < ?
 
-        ${widget.selectedPaymentMode == 'All' ? '' : 'AND M.Bill_Mode_Name = ?'}
+        ${paymentMode == 'All' ? '' : 'AND M.Bill_Mode_Name = ?'}
 
         ORDER BY B.Bill_Date DESC
         ''',
 
-        widget.selectedPaymentMode == 'All'
-            ? [
-                startDate.toIso8601String(),
-                endDate.toIso8601String(),
-              ]
+        paymentMode == 'All'
+            ? [startDate.toIso8601String(), endDate.toIso8601String()]
             : [
                 startDate.toIso8601String(),
                 endDate.toIso8601String(),
-                widget.selectedPaymentMode,
+                paymentMode,
               ],
       );
 
       if (!mounted) return;
 
+      // Calculate Total Amount
+      double amount = 0;
+
+      for (var bill in result) {
+        amount += double.parse(bill['Total_Amount'].toString());
+      }
+
       setState(() {
         billHeaderList = result;
+        totalSalesAmount = amount;
       });
-
     } catch (e) {
       debugPrint('Sales Report Error: $e');
 
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Sales Report Error: $e')));
+      }
     } finally {
       if (mounted) {
         setState(() {
@@ -125,124 +132,191 @@ class _SalesReportListState extends State<SalesReportList> {
   // Sales Report List UI
   @override
   Widget build(BuildContext context) {
-
-    if (isLoading) {
-      return const Expanded(
-        child: Center(
-          child: CircularProgressIndicator(),
-        ),
-      );
-    }
-
-    if (billHeaderList.isEmpty) {
-      return const Expanded(
-        child: Center(
-          child: Text('No Bills Found'),
-        ),
-      );
-    }
-
     return Expanded(
-      child: ListView.builder(
-        itemCount: billHeaderList.length,
+      child: Column(
+        children: [
+          // Search Button
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
 
-        itemBuilder: (context, index) {
+            child: SizedBox(
+              width: double.infinity,
+              height: 48,
 
-          final bill = billHeaderList[index];
-
-          final billNo =
-              '${bill['Bill_Prefix']}${bill['Bill_Id']}';
-
-          final billDate =
-              DateTime.parse(bill['Bill_Date'].toString());
-
-          final totalAmount =
-              double.parse(bill['Total_Amount'].toString());
-
-          return Card(
-            margin: const EdgeInsets.only(bottom: 10),
-
-            child: ListTile(
-
-              // Bill Number and Amount
-              title: Row(
-                children: [
-
-                  Expanded(
-                    child: InkWell(
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => BillDetailPage(
-                              billId: int.parse(
-                                bill['Bill_Id'].toString(),
-                              ),
-                            ),
-                          ),
+              child: ElevatedButton.icon(
+                onPressed: isLoading
+                    ? null
+                    : () {
+                        getSalesReport(
+                          fromDate: widget.fromDate,
+                          toDate: widget.toDate,
+                          paymentMode: widget.selectedPaymentMode,
                         );
                       },
 
-                      child: Text(
-                        billNo,
-                        style: GoogleFonts.poppins(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.indigo,
-                        ),
-                      ),
-                    ),
+                icon: const Icon(Icons.search),
+
+                label: Text(
+                  'Search',
+                  style: GoogleFonts.poppins(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
                   ),
+                ),
 
-                  Text(
-                    '₹${totalAmount.toStringAsFixed(2)}',
-                    style: GoogleFonts.poppins(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.green,
-                    ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.indigo,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(17),
                   ),
-
-                ],
-              ),
-
-              // Date and Payment Mode
-              subtitle: Padding(
-                padding: const EdgeInsets.only(top: 5),
-
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-
-                    Row(
-                      children: [
-                        const Icon(
-                          Icons.calendar_month,
-                          size: 15,
-                        ),
-
-                        const SizedBox(width: 10),
-
-                        Text(
-                          '${billDate.day}-${billDate.month}-${billDate.year}',
-                          style: const TextStyle(fontSize: 13),
-                        ),
-                      ],
-                    ),
-
-                    const SizedBox(height: 3),
-
-                    Text(
-                      bill['Bill_Mode_Name'].toString(),
-                      style: const TextStyle(fontSize: 13),
-                    ),
-
-                  ],
                 ),
               ),
             ),
-          );
-        },
+          ),
+
+          const SizedBox(height: 10),
+
+          // Loading
+          if (isLoading)
+            const Expanded(child: Center(child: CircularProgressIndicator()))
+          // No Bills
+          else if (billHeaderList.isEmpty)
+            const Expanded(child: Center(child: Text('No Bills Found')))
+          // Bill List
+          else
+            Expanded(
+              child: ListView.builder(
+                itemCount: billHeaderList.length,
+
+                itemBuilder: (context, index) {
+                  final bill = billHeaderList[index];
+
+                  final billNo = '${bill['Bill_Prefix']}${bill['Bill_Id']}';
+
+                  final billDate = DateTime.parse(bill['Bill_Date'].toString());
+
+                  final totalAmount = double.parse(
+                    bill['Total_Amount'].toString(),
+                  );
+
+                  return Card(
+                    margin: const EdgeInsets.only(bottom: 10),
+
+                    child: ListTile(
+                      // Bill Number and Amount
+                      title: Row(
+                        children: [
+                          Expanded(
+                            child: InkWell(
+                              onTap: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (context) => BillDetailPage(
+                                      billId: int.parse(
+                                        bill['Bill_Id'].toString(),
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              },
+
+                              child: Text(
+                                billNo,
+                                style: GoogleFonts.poppins(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.indigo,
+                                ),
+                              ),
+                            ),
+                          ),
+
+                          Text(
+                            '₹${totalAmount.toStringAsFixed(2)}',
+                            style: GoogleFonts.poppins(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                              color:Colors.indigo.shade700,
+                            ),
+                          ),
+                        ],
+                      ),
+
+                      // Date and Payment Mode
+                      subtitle: Padding(
+                        padding: const EdgeInsets.only(top: 5),
+
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+
+                          children: [
+                            Row(
+                              children: [
+                                const Icon(Icons.calendar_month, size: 15),
+
+                                const SizedBox(width: 10),
+
+                                Text(
+                                  '${billDate.day}-${billDate.month}-${billDate.year}',
+                                  style: const TextStyle(fontSize: 13),
+                                ),
+                              ],
+                            ),
+
+                            const SizedBox(height: 3),
+
+                            Text(
+                              bill['Bill_Mode_Name'].toString(),
+                              style: const TextStyle(fontSize: 13),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+
+          // Bottom Total Amount
+          Container(
+            width: double.infinity,
+
+            padding: const EdgeInsets.all(15),
+
+            decoration: BoxDecoration(
+              color: Colors.indigo.shade50,
+              borderRadius: BorderRadius.circular(10),
+            ),
+
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+
+              children: [
+                Text(
+                  'Total Sales Amount',
+                  style: GoogleFonts.poppins(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+
+                Text(
+                  '₹${totalSalesAmount.toStringAsFixed(2)}',
+                  style: GoogleFonts.poppins(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.green.shade700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 5),
+        ],
       ),
     );
   }

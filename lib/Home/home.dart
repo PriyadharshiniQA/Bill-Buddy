@@ -1,5 +1,5 @@
-
 import 'package:billbuddy/DatabaseTable/database_table.dart';
+import 'package:billbuddy/Reports/SalesReportPage.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
@@ -26,18 +26,15 @@ class HomePageState extends State<HomePage> {
   }
 
   Future<void> loadDashboard() async {
-    final billData =
-        await DatabaseTable.instance.getTodayDashboardSummary();
+    final billData = await DatabaseTable.instance.getTodayDashboardSummary();
 
-    final paymentData =
-        await DatabaseTable.instance.getTodayPaymentSummary();
+    final paymentData = await DatabaseTable.instance.getTodayPaymentSummary();
 
     if (!mounted) return;
 
     setState(() {
       totalBills = billData['TotalBills'] as int;
-      totalAmount =
-          (billData['TotalAmount'] as num).toDouble();
+      totalAmount = (billData['TotalAmount'] as num).toDouble();
 
       paymentSummary = paymentData;
     });
@@ -78,22 +75,45 @@ class HomePageState extends State<HomePage> {
               Row(
                 children: [
                   Expanded(
-                    child: summaryCard(
-                      'Total Bills',
-                      totalBills.toString(),
-                      Icons.receipt_long,
-                      Colors.indigo,
+                    child: InkWell(
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const SalesReportPage(),
+                          ),
+                        );
+                      },
+                      borderRadius: BorderRadius.circular(15),
+                      child: summaryCard(
+                        'Total Bills',
+                        totalBills.toString(),
+                        Icons.receipt_long,
+                        Colors.indigo,
+                      ),
                     ),
                   ),
-
                   const SizedBox(width: 12),
 
                   Expanded(
-                    child: summaryCard(
-                      'Total Amount',
-                      '₹${totalAmount.toStringAsFixed(2)}',
-                      Icons.currency_rupee,
-                      Colors.green,
+                    child: InkWell(
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => SalesReportPage(),
+                          ),
+                        );
+                      },
+
+                      borderRadius: BorderRadius.circular(15),
+
+                      child: summaryCard(
+                        'Total Amount',
+                        '₹${totalAmount.toStringAsFixed(2)}',
+                        Icons.currency_rupee,
+                        Colors.green,
+                      ),
                     ),
                   ),
                 ],
@@ -102,9 +122,7 @@ class HomePageState extends State<HomePage> {
               const SizedBox(height: 20),
 
               // Payment Summary Separate File
-              PaymentSummary(
-                paymentSummary: paymentSummary,
-              ),
+              PaymentSummary(paymentSummary: paymentSummary),
             ],
           ),
         ),
@@ -112,17 +130,10 @@ class HomePageState extends State<HomePage> {
     );
   }
 
-  Widget summaryCard(
-    String title,
-    String value,
-    IconData icon,
-    Color color,
-  ) {
+  Widget summaryCard(String title, String value, IconData icon, Color color) {
     return Card(
       elevation: 3,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(15),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
 
       child: Padding(
         padding: const EdgeInsets.all(16),

@@ -6,7 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 class SalesReportPage extends StatefulWidget {
-  const SalesReportPage({super.key});
+  const SalesReportPage({super.key,
+  });
 
   @override
   State<SalesReportPage> createState() => _SalesReportPageState();
