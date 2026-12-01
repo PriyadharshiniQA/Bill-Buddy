@@ -14,6 +14,19 @@ class DatabaseTable {
 
   /*? → Initially nullable. _database → Private variable.*/
   static mobile.Database? _database;
+  // Network database folder path
+  static String? networkDatabasePath;
+
+  Future<void> setNetworkDatabasePath(String? path) async {
+    if (_database != null) {
+      await _database!.close();
+      _database = null;
+    }
+
+    networkDatabasePath = (path == null || path.trim().isEmpty)
+        ? null
+        : path.trim();
+  }
 
   /*Database access . If the Database is already have , it can be reusable or can be initialize.
   Check already have database, 'yes' means returning the existing database or move next step.
@@ -21,64 +34,71 @@ class DatabaseTable {
 
   Future<mobile.Database> get database async {
     if (_database != null) {
-      print("loading the old db");
+      debugPrint('Loading Existing Database');
       return _database!;
     }
 
     _database = await _initDatabase();
+
     return _database!;
   }
-  /*Init Database. mobile.database is the datatype for mobile SQLite package
-  Using 2 packages - mobile, windows.
-  import 'package:sqflite/sqflite.dart' as mobile;
-  import 'package:sqflite_common_ffi/sqflite_ffi.dart' as ffi;
-  */
 
   Future<mobile.Database> _initDatabase() async {
-    /* Windows database.It can execute current platform and windows platform are same.
-  In windows, normal SQFlite implementation can't be used.
-  So initialize the FFI(Foreign Function Interface) implementation. 
-  so it configure the datafactory for windows*/
-
     if (defaultTargetPlatform == TargetPlatform.windows) {
       ffi.sqfliteFfiInit();
-
       ffi.databaseFactory = ffi.databaseFactoryFfi;
 
-      final dbFolder = Directory(r'dataNew\database');
+      late String dbPath;
 
-      if (!await dbFolder.exists()) {
-        await dbFolder.create(recursive: true);
+      // MULTI USER
+      if (networkDatabasePath != null) {
+        final dbFolder = Directory(networkDatabasePath!);
+
+        if (!await dbFolder.exists()) {
+          throw Exception('Network folder is not accessible');
+        }
+
+        dbPath = join(dbFolder.path, 'billbox.db');
+
+        debugPrint('Multi User DB: $dbPath');
       }
+      // SINGLE USER
+      else {
+        final dbFolder = Directory(r'dataNew\database');
 
-      final dbPath = join(dbFolder.path, 'billbox.db');
+        if (!await dbFolder.exists()) {
+          await dbFolder.create(recursive: true);
+        }
 
-      print("Windows Database Path: $dbPath");
+        dbPath = join(dbFolder.path, 'billbox.db');
+
+        debugPrint('Single User DB: $dbPath');
+      }
 
       return await ffi.databaseFactory.openDatabase(
         dbPath,
         options: mobile.OpenDatabaseOptions(
           version: 1,
           onConfigure: (db) async {
-            await db.execute("PRAGMA foreign_keys = ON");
+            await db.execute('PRAGMA foreign_keys = ON');
           },
           onCreate: _createTables,
         ),
       );
     }
-    // Android mobile database.Download packages in terminal flutter pub add sqflite  . it helps to run the app in android
+    // ANDROID
     else {
       final dbFolder = await mobile.getDatabasesPath();
 
       final dbPath = join(dbFolder, 'billbox.db');
 
-      print("Mobile Database Path: $dbPath");
+      debugPrint('Mobile DB: $dbPath');
 
       return await mobile.openDatabase(
         dbPath,
         version: 1,
         onConfigure: (db) async {
-          await db.execute("PRAGMA foreign_keys = ON");
+          await db.execute('PRAGMA foreign_keys = ON');
         },
         onCreate: _createTables,
       );
@@ -99,9 +119,8 @@ class DatabaseTable {
 
         GST_Perc NUMERIC(4,2)Null,
 
-        HSN INTEGER Null  ,
-
-        Is_Active INTEGER NOT NULL DEFAULT 1
+        Is_Active Integer NOT NULL default 1
+        
 
       )
     ''');
@@ -120,6 +139,28 @@ class DatabaseTable {
       )
     ''');
 
+    //Counter
+    await db.execute('''Create Table Counter(
+    Counter_Id integer Primary Key AutoIncrement,
+    Counter_Name Text Unique Not null,
+    Is_Active integer not null default 1
+    
+    )''');
+
+    //User Table
+    await db.execute('''Create Table Users(
+      User_Id integer Primary Key AutoIncrement,
+      User_Name Text Unique not null,
+      Email_Id Text Unique not null,
+      PassWord Text  not null,
+      Confirm_Password Text not null,
+      Counter_Id integer not null,
+      Is_Active integer not null default 1,
+      Foreign key (Counter_Id)
+      References Counter (Counter_Id)
+      
+      )''');
+
     // 3. Bill Header Table
     await db.execute('''
       CREATE TABLE Bill_Header (
@@ -137,9 +178,13 @@ class DatabaseTable {
         Bill_Date TEXT  NOT NULL,
 
         Bill_Mode_Id INTEGER NOT NULL,
+        Counter_Id integer  null,
 
         FOREIGN KEY (Bill_Mode_Id)
-        REFERENCES Mode_of_Bill(Bill_Mode_Id)
+        REFERENCES Mode_of_Bill(Bill_Mode_Id),
+
+        Foreign key (Counter_Id)
+        references Counter(Counter_Id)
 
       )
     ''');
@@ -173,6 +218,8 @@ class DatabaseTable {
       )
     ''');
   }
+
+
 
   // Get all Items_Menu records
   Future<List<Map<String, dynamic>>> getItemsMenu() async {

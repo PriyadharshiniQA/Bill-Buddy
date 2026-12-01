@@ -38,6 +38,8 @@ dependencies:
   sqflite_common_ffi: ^2.4.7
   google_fonts: ^9.0.0
   flutter_launcher_icons: ^0.14.4
+  shared_preferences: ^2.5.6
+  bcrypt: ^1.2.0
 
 dev_dependencies:
   flutter_test:

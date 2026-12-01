@@ -1,4 +1,5 @@
 
+import 'package:billbuddy/CheckUsers/UserModePage.dart';
 import 'package:billbuddy/DatabaseTable/database_table.dart';
 import 'package:billbuddy/Login/login.dart';
 import 'package:flutter/material.dart';
@@ -18,6 +19,6 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(debugShowCheckedModeBanner: false, 
-    home: LoginPage());
+    home: UserMode());
   }
 }
