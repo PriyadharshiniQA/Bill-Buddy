@@ -130,6 +130,10 @@ class _UserModeState extends State<UserMode> {
 
                   decoration: InputDecoration(
                     hintText: 'Enter the Newtork path here',
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 10,
+                    ),
 
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(8),
@@ -213,23 +217,32 @@ class _UserModeState extends State<UserMode> {
       final folderPath = networkPathController.text.trim();
 
       // 1. Check empty path
-    if (folderPath.isEmpty) {
-  ScaffoldMessenger.of(context).showSnackBar(
-    const SnackBar(
-      content: Text('Please enter Network Database Path'),
-      backgroundColor: Colors.red,
-    ),
-  );
-  return;
-}
+      if (folderPath.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Please enter Network Database Path'),
+            backgroundColor: Colors.red,
+          ),
+        );
+        return;
+      }
       try {
+        // 2. Check Network Folder Exists
         // 2. Check Network Folder Exists
         final dbFolder = Directory(folderPath);
 
         if (!await dbFolder.exists()) {
-          print(
-            'Network folder is not accessible. Check the path and sharing permissions.',
+          if (!mounted) return;
+
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Network folder is not accessible. Check the path and sharing permissions.',
+              ),
+              backgroundColor: Colors.red,
+            ),
           );
+
           return;
         }
 
@@ -239,7 +252,7 @@ class _UserModeState extends State<UserMode> {
         final bool databaseExists = await dbFile.exists();
 
         // 4. Configure Network Database Path
-       await DatabaseTable.instance.setNetworkDatabasePath(folderPath);
+        await DatabaseTable.instance.setNetworkDatabasePath(folderPath);
 
         // 5. If Database Does Not Exist
         if (!databaseExists) {
@@ -299,20 +312,20 @@ class _UserModeState extends State<UserMode> {
           MaterialPageRoute(builder: (context) => const SignUpPage()),
         );
       } catch (e) {
-  if (!mounted) return;
+        if (!mounted) return;
 
-  ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(
-      content: Text('Database Error: $e'),
-      backgroundColor: Colors.red,
-    ),
-  );
-}
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Database Error: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
     }
     // SINGLE USER
     else {
       // Reset Network Database Path
-     await DatabaseTable.instance.setNetworkDatabasePath(null);
+      await DatabaseTable.instance.setNetworkDatabasePath(null);
 
       await saveSettings();
 

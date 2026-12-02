@@ -22,6 +22,7 @@ class ReviewBillService {
     required double totalAmount,
     required int billNo,
     required int billModeId,
+    required int counterId,
    
   }) async {
 
@@ -37,6 +38,7 @@ class ReviewBillService {
         'Total_Amount': totalAmount,
         'Bill_Date': DateTime.now().toIso8601String(),
         'Bill_Mode_Id': billModeId,
+        'Counter_Id': counterId,
       
       });
 

@@ -38,6 +38,7 @@ class _BillDetailPageState extends State<BillDetailPage> {
           B.Bill_No,
           B.Total_Amount,
           B.Bill_Date,
+          B.Counter_Id,
       
           M.Bill_Mode_Name,
           M.Bill_Prefix
@@ -190,10 +191,10 @@ class _BillDetailPageState extends State<BillDetailPage> {
 
                 const SizedBox(height: 12),
 
-                // // Counter Id
-                // billInfoRow('Counter Id', bill['Counter_Id'].toString()),
+                // Counter Id
+                billInfoRow('Counter Id', bill['Counter_Id'].toString()),
 
-                // const SizedBox(height: 12),
+                const SizedBox(height: 12),
 
                 // Total Amount
                 billInfoRow(

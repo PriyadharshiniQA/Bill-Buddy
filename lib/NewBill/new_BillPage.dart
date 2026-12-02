@@ -1,5 +1,3 @@
-
-
 import 'package:billbuddy/NewBill/new_BillList.dart';
 import 'package:billbuddy/NewBill/new_BillService.dart';
 import 'package:billbuddy/ReviewBill/review_BillPage.dart';
@@ -7,7 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 class NewBillpage extends StatefulWidget {
-  const NewBillpage({super.key});
+  final int userId;
+  final int counterId;
+  const NewBillpage({super.key, required this.counterId, required this.userId});
 
   @override
   State<NewBillpage> createState() => _NewBillpageState();
@@ -62,10 +62,7 @@ class _NewBillpageState extends State<NewBillpage> {
 
     setState(() {
       filteredItemList = itemList.where((item) {
-        return item['Item_Name']
-            .toString()
-            .toLowerCase()
-            .contains(searchText);
+        return item['Item_Name'].toString().toLowerCase().contains(searchText);
       }).toList();
     });
   }
@@ -106,92 +103,88 @@ class _NewBillpageState extends State<NewBillpage> {
   }
 
   // Calculations
-  int get totalCombination =>
-      service.getTotalCombination(itemQuantities);
+  int get totalCombination => service.getTotalCombination(itemQuantities);
 
-  int get totalQuantity =>
-      service.getTotalQuantity(itemQuantities);
+  int get totalQuantity => service.getTotalQuantity(itemQuantities);
 
-  double get totalAmount =>
-      service.getTotalAmount(itemList, itemQuantities);
+  double get totalAmount => service.getTotalAmount(itemList, itemQuantities);
 
- Future<void> _reviewBill() async {
+  Future<void> _reviewBill() async {
+    // Step 1: Selected items list
+    List<Map<String, dynamic>> selectedItems = [];
 
-  // Step 1: Selected items list
-  List<Map<String, dynamic>> selectedItems = [];
+    for (var item in itemList) {
+      final id = item['Item_Menu_Id'];
+      final quantity = itemQuantities[id] ?? 0;
 
-  for (var item in itemList) {
-    final id = item['Item_Menu_Id'];
-    final quantity = itemQuantities[id] ?? 0;
+      if (quantity > 0) {
+        selectedItems.add({
+          'Item_Menu_Id': id,
+          'Item_Name': item['Item_Name'],
+          'Price': item['Price'],
+          'Quantity': quantity,
+        });
+      }
+    }
 
-    if (quantity > 0) {
-      selectedItems.add({
-        'Item_Menu_Id': id,
-        'Item_Name': item['Item_Name'],
-        'Price': item['Price'],
-        'Quantity': quantity,
+    // Step 2: Open Review page
+    final result = await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => ReviewBillpage(
+          selectedItems: selectedItems,
+          totalAmount: totalAmount,
+          billNo: nextBillNo,
+          counterId: widget.counterId,
+        ),
+      ),
+    );
+
+    // Step 3: Receive updated list
+    if (!mounted) return;
+
+    if (result == true) {
+      setState(() {
+        itemQuantities.clear();
+
+        for (var controller in quantityControllers.values) {
+          controller.clear();
+        }
+      });
+
+      await _getNextBillNo();
+    } else if (result is List) {
+      setState(() {
+        // Updated quantity from Review Bill page
+        final Map<int, int> updatedQuantities = {};
+
+        for (var item in result) {
+          final int id = item['Item_Menu_Id'];
+          final int qty = item['Quantity'];
+
+          if (qty > 0) {
+            updatedQuantities[id] = qty;
+          }
+        }
+
+        // Update New Bill quantities
+        itemQuantities.clear();
+        itemQuantities.addAll(updatedQuantities);
+
+        // Update TextField controllers
+        for (var entry in updatedQuantities.entries) {
+          quantityControllers[entry.key]?.text = entry.value.toString();
+        }
+
+        // Clear deleted item controllers
+        for (var id in quantityControllers.keys) {
+          if (!updatedQuantities.containsKey(id)) {
+            quantityControllers[id]?.clear();
+          }
+        }
       });
     }
   }
-
-  // Step 2: Open Review page
-  final result = await Navigator.push(
-    context,
-    MaterialPageRoute(
-      builder: (context) => ReviewBillpage(
-        selectedItems: selectedItems,
-        totalAmount: totalAmount,
-        billNo: nextBillNo,
-      ),
-    ),
-  );
-
-  // Step 3: Receive updated list
-  if (!mounted) return;
-
-  if (result == true) {
-    setState(() {
-      itemQuantities.clear();
-
-      for (var controller in quantityControllers.values) {
-        controller.clear();
-      }
-    });
-
-    await _getNextBillNo();
-  } else if (result is List) {
-  setState(() {
-    // Updated quantity from Review Bill page
-    final Map<int, int> updatedQuantities = {};
-
-    for (var item in result) {
-      final int id = item['Item_Menu_Id'];
-      final int qty = item['Quantity'];
-
-      if (qty > 0) {
-        updatedQuantities[id] = qty;
-      }
-    }
-
-    // Update New Bill quantities
-    itemQuantities.clear();
-    itemQuantities.addAll(updatedQuantities);
-
-    // Update TextField controllers
-    for (var entry in updatedQuantities.entries) {
-      quantityControllers[entry.key]?.text =
-          entry.value.toString();
-    }
-
-    // Clear deleted item controllers
-    for (var id in quantityControllers.keys) {
-      if (!updatedQuantities.containsKey(id)) {
-        quantityControllers[id]?.clear();
-      }
-    }
-  });
-}
- }
 
   @override
   Widget build(BuildContext context) {

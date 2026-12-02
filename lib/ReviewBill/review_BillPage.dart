@@ -8,12 +8,14 @@ class ReviewBillpage extends StatefulWidget {
   final List<Map<String, dynamic>> selectedItems;
   final double totalAmount;
   final int billNo;
+  final int counterId;
 
   const ReviewBillpage({
     super.key,
     required this.selectedItems,
     required this.totalAmount,
     required this.billNo,
+    required this.counterId
   });
 
   @override
@@ -49,24 +51,26 @@ class _ReviewBillpageState extends State<ReviewBillpage> {
   }
 
   // Edit item quantity
-  Future<void> editItemQuantity(Map<String, dynamic> item) async {
-    final updatedQty = await QuantityDialog.show(
-      context: context,
-      itemName: item['Item_Name'].toString(),
-      price: (item['Price'] as num).toDouble(),
-      currentQty: item['Quantity'] as int,
-    );
+Future<void> editItemQuantity(Map<String, dynamic> item) async {
+  print('Before Edit: ${item['Quantity']}');
 
-    if (updatedQty == null || !mounted) return;
+  final updatedQty = await QuantityDialog.show(
+    context: context,
+    itemName: item['Item_Name'].toString(),
+    price: (item['Price'] as num).toDouble(),
+    currentQty: (item['Quantity'] as num).toInt(),
+  );
 
-    setState(() {
-      if (updatedQty > 0) {
-        item['Quantity'] = updatedQty;
-      } else {
-        widget.selectedItems.remove(item);
-      }
-    });
-  }
+  print('Returned Quantity: $updatedQty');
+
+  if (!mounted || updatedQty == null) return;
+
+  setState(() {
+    item['Quantity'] = updatedQty;
+  });
+
+  print('After Edit: ${item['Quantity']}');
+}
 
   // Calculate total amount
   double get totalAmount {
@@ -122,6 +126,7 @@ class _ReviewBillpageState extends State<ReviewBillpage> {
         totalAmount: totalAmount,
         billNo: widget.billNo,
         billModeId: billModeId,
+        counterId: widget.counterId,
       );
 
       if (!mounted) return;

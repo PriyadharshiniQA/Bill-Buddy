@@ -46,74 +46,76 @@ class _CounterPageState extends State<CounterPage> {
     });
   }
 
-  // Add Counter
   Future<void> addCounter() async {
     final controller = TextEditingController();
 
-    final counterName = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          title: const Text('Add Counter'),
-          content: TextField(
-            controller: controller,
-            decoration: const InputDecoration(
-              labelText: 'Counter Name',
-              border: OutlineInputBorder(),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () {
-                Navigator.pop(dialogContext);
-              },
-              child: const Text('Cancel'),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                if (controller.text.trim().isNotEmpty) {
-                  Navigator.pop(dialogContext, controller.text.trim());
-                }
-              },
-              child: const Text('Save'),
-            ),
-          ],
-        );
-      },
-    );
-
-    controller.dispose();
-
-    if (counterName == null || counterName.isEmpty) return;
-
     try {
+      final counterName = await showDialog<String>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogContext) {
+          return AlertDialog(
+            title: const Text('Add Counter'),
+            content: TextField(
+              controller: controller,
+              autofocus: true,
+              decoration: const InputDecoration(
+                labelText: 'Counter Name',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () {
+                  Navigator.of(dialogContext).pop();
+                },
+                child: const Text('Cancel'),
+              ),
+              ElevatedButton(
+                onPressed: () {
+                  final name = controller.text.trim();
+
+                  if (name.isNotEmpty) {
+                    Navigator.of(dialogContext).pop(name);
+                  }
+                },
+                child: const Text('Save'),
+              ),
+            ],
+          );
+        },
+      );
+
+      if (!mounted) return;
+
+      if (counterName == null || counterName.isEmpty) return;
+
       final db = await DatabaseTable.instance.database;
 
-      // Check duplicate Counter Name
       final existingCounter = await db.query(
         'Counter',
         where: 'LOWER(Counter_Name) = LOWER(?)',
         whereArgs: [counterName],
       );
 
-      if (existingCounter.isNotEmpty) {
-        if (!mounted) return;
+      if (!mounted) return;
 
+      if (existingCounter.isNotEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Counter Name already exists!'),
             backgroundColor: Colors.red,
           ),
         );
-
         return;
       }
 
-      // Insert Counter
       final id = await db.insert('Counter', {
         'Counter_Name': counterName,
         'Is_Active': 1,
       });
+
+      if (!mounted) return;
 
       await loadCounters();
 
@@ -140,8 +142,108 @@ class _CounterPageState extends State<CounterPage> {
           backgroundColor: Colors.red,
         ),
       );
+    } finally {
+      controller.dispose();
     }
   }
+
+  // // Add Counter
+  // Future<void> addCounter() async {
+  //   final controller = TextEditingController();
+
+  //   final counterName = await showDialog<String>(
+  //     context: context,
+  //     builder: (dialogContext) {
+  //       return AlertDialog(
+  //         title: const Text('Add Counter'),
+  //         content: TextField(
+  //           controller: controller,
+  //           decoration: const InputDecoration(
+  //             labelText: 'Counter Name',
+  //             border: OutlineInputBorder(),
+  //           ),
+  //         ),
+  //         actions: [
+  //           TextButton(
+  //             onPressed: () {
+  //               Navigator.pop(dialogContext);
+  //             },
+  //             child: const Text('Cancel'),
+  //           ),
+  //           ElevatedButton(
+  //             onPressed: () {
+  //               if (controller.text.trim().isNotEmpty) {
+  //                 Navigator.pop(dialogContext, controller.text.trim());
+  //               }
+  //             },
+  //             child: const Text('Save'),
+  //           ),
+  //         ],
+  //       );
+  //     },
+  //   );
+
+  //   controller.dispose();
+  //   if(!mounted)return;
+
+  //   if (counterName == null || counterName.isEmpty) return;
+
+  //   try {
+  //     final db = await DatabaseTable.instance.database;
+
+  //     // Check duplicate Counter Name
+  //     final existingCounter = await db.query(
+  //       'Counter',
+  //       where: 'LOWER(Counter_Name) = LOWER(?)',
+  //       whereArgs: [counterName],
+  //     );
+
+  //     if (existingCounter.isNotEmpty) {
+  //       if (!mounted) return;
+
+  //       ScaffoldMessenger.of(context).showSnackBar(
+  //         const SnackBar(
+  //           content: Text('Counter Name already exists!'),
+  //           backgroundColor: Colors.red,
+  //         ),
+  //       );
+
+  //       return;
+  //     }
+
+  //     // Insert Counter
+  //     final id = await db.insert('Counter', {
+  //       'Counter_Name': counterName,
+  //       'Is_Active': 1,
+  //     });
+
+  //     await loadCounters();
+
+  //     if (!mounted) return;
+
+  //     setState(() {
+  //       selectedCounterId = id;
+  //     });
+
+  //     widget.onCounterChanged(id);
+
+  //     ScaffoldMessenger.of(context).showSnackBar(
+  //       const SnackBar(
+  //         content: Text('Counter added successfully'),
+  //         backgroundColor: Colors.green,
+  //       ),
+  //     );
+  //   } catch (e) {
+  //     if (!mounted) return;
+
+  //     ScaffoldMessenger.of(context).showSnackBar(
+  //       SnackBar(
+  //         content: Text('Unable to add Counter: $e'),
+  //         backgroundColor: Colors.red,
+  //       ),
+  //     );
+  //   }
+  // }
 
   @override
   Widget build(BuildContext context) {
@@ -168,6 +270,7 @@ class _CounterPageState extends State<CounterPage> {
         //DropDownfield
 
         DropdownButtonFormField<int>(
+          key: ValueKey(counterList.length),
           value: selectedCounterId,
           isExpanded: true,
 

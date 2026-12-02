@@ -33,7 +33,7 @@ class _SignUpPageState extends State<SignUpPage> {
 
   bool isLoading = false;
 
-//Cunter List shown in dropdown
+  //Cunter List shown in dropdown
   List<Map<String, dynamic>> counterList = [];
 
   int? selectedCounterId;
@@ -422,7 +422,11 @@ class _SignUpPageState extends State<SignUpPage> {
                   const SizedBox(height: 25),
                   CounterPage(
                     onCounterChanged: (counterId) {
-                      selectedCounterId = counterId;
+                      if (!mounted) return;
+
+                      setState(() {
+                        selectedCounterId = counterId;
+                      });
                     },
                   ),
                   const SizedBox(height: 18),

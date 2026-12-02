@@ -176,7 +176,7 @@ class DatabaseTable {
         Bill_Date TEXT  NOT NULL,
 
         Bill_Mode_Id INTEGER NOT NULL,
-        Counter_Id integer null,
+        Counter_Id integer not null,
 
         FOREIGN KEY (Bill_Mode_Id)
         REFERENCES Mode_of_Bill(Bill_Mode_Id),
@@ -291,4 +291,26 @@ Future<String?> getUserCounterName(int userId) async {
 
     return result;
   }
+
+//Get User Counter ID
+Future<int?> getUserCounterId(int userId) async {
+  final db = await database;
+
+  final result = await db.rawQuery(
+    '''
+    SELECT Counter_Id
+    FROM Users
+    WHERE User_Id = ?
+    AND Is_Active = 1
+    ''',
+    [userId],
+  );
+
+  if (result.isNotEmpty) {
+    return result.first['Counter_Id'] as int;
+  }
+
+  return null;
+}
+
 }
