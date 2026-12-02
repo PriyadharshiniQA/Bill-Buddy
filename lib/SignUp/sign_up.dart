@@ -33,6 +33,7 @@ class _SignUpPageState extends State<SignUpPage> {
 
   bool isLoading = false;
 
+//Cunter List shown in dropdown
   List<Map<String, dynamic>> counterList = [];
 
   int? selectedCounterId;

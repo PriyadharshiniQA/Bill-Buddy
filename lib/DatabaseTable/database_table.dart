@@ -1,9 +1,7 @@
 import 'dart:io';
-
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart' as mobile;
-
 import 'package:sqflite_common_ffi/sqflite_ffi.dart' as ffi;
 
 class DatabaseTable {
@@ -14,7 +12,7 @@ class DatabaseTable {
 
   /*? → Initially nullable. _database → Private variable.*/
   static mobile.Database? _database;
-  // Network database folder path
+  // Network database folder path for multi user
   static String? networkDatabasePath;
 
   Future<void> setNetworkDatabasePath(String? path) async {
@@ -178,7 +176,7 @@ class DatabaseTable {
         Bill_Date TEXT  NOT NULL,
 
         Bill_Mode_Id INTEGER NOT NULL,
-        Counter_Id integer  null,
+        Counter_Id integer null,
 
         FOREIGN KEY (Bill_Mode_Id)
         REFERENCES Mode_of_Bill(Bill_Mode_Id),
@@ -219,8 +217,6 @@ class DatabaseTable {
     ''');
   }
 
-
-
   // Get all Items_Menu records
   Future<List<Map<String, dynamic>>> getItemsMenu() async {
     final db = await database;
@@ -229,6 +225,27 @@ class DatabaseTable {
 
     return records;
   }
+
+  // Get Logged-in User Counter Name
+Future<String?> getUserCounterName(int userId) async {
+  final db = await database;
+
+  final result = await db.rawQuery('''
+    SELECT C.Counter_Name
+    FROM Users U
+    INNER JOIN Counter C
+    ON U.Counter_Id = C.Counter_Id
+    WHERE U.User_Id = ?
+    AND U.Is_Active = 1
+    AND C.Is_Active = 1
+  ''', [userId]);
+
+  if (result.isNotEmpty) {
+    return result.first['Counter_Name'].toString();
+  }
+
+  return null;
+}
 
   /*Get Today's Total Bills and Total Amount.COALESCE() - Purpose of coalesce , the sum result is having null means it stores 0
    . rawQuery is used to select the data*/

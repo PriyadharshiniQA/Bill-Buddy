@@ -1,7 +1,6 @@
 
 import 'package:billbuddy/CheckUsers/UserModePage.dart';
 import 'package:billbuddy/DatabaseTable/database_table.dart';
-import 'package:billbuddy/Login/login.dart';
 import 'package:flutter/material.dart';
 
 void main() async {

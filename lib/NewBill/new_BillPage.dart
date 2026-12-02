@@ -193,19 +193,6 @@ class _NewBillpageState extends State<NewBillpage> {
 }
  }
 
-  //   if (result == true && mounted) {
-  //     setState(() {
-  //       itemQuantities.clear();
-
-  //       for (var controller in quantityControllers.values) {
-  //         controller.clear();
-  //       }
-  //     });
-
-  //     await _getNextBillNo();
-  //   }
-  // }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(

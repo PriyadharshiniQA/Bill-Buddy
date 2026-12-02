@@ -1,6 +1,7 @@
 import 'package:billbuddy/CheckUsers/UserModePage.dart';
 import 'package:billbuddy/DatabaseTable/database_table.dart';
 import 'package:billbuddy/Navigation/main_navigation.dart';
+import 'package:billbuddy/SignUp/AddCounter.dart';
 import 'package:billbuddy/SignUp/sign_up.dart';
 import 'package:flutter/material.dart';
 
@@ -25,7 +26,7 @@ class _LoginPageState extends State<LoginPage> {
 
   bool isPasswordVisible = false;
 
-  // Login Validation Function
+ 
   // Login Validation using SQLite
   
 Future<void> signIn() async {
@@ -77,27 +78,44 @@ Future<void> signIn() async {
       limit: 1,
     );
 
+    
+   
     // 7. Check user and password
     if (userData.isNotEmpty) {
       String storedPassword =
           userData.first['PassWord'].toString();
 
       if (password == storedPassword) {
+
+        // Get logged-in User ID
+        final int userId =
+            userData.first['User_Id'] as int;
+
+        // Get assigned Counter Name
+        final String? counterName =
+            await DatabaseTable.instance.getUserCounterName(userId);
+
         if (!mounted) return;
 
+        // Navigate to Main Navigation
         Navigator.pushAndRemoveUntil(
           context,
           MaterialPageRoute(
-            builder: (context) => MainNavigationPage(),
+            builder: (context) => MainNavigationPage(
+              counterName: counterName ?? 'No Counter',
+               userId: userId,
+            ),
           ),
           (route) => false,
         );
+
       } else {
         showLoginError('Invalid Username or Password');
       }
     } else {
       showLoginError('Invalid Username or Password');
     }
+
 
   } catch (e) {
     if (!mounted) return;

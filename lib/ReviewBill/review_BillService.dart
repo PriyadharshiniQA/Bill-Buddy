@@ -2,6 +2,7 @@
 
 import 'package:billbuddy/DatabaseTable/database_table.dart';
 
+
 class ReviewBillService {
 
   // Load active payment modes
@@ -21,6 +22,7 @@ class ReviewBillService {
     required double totalAmount,
     required int billNo,
     required int billModeId,
+   
   }) async {
 
     final db = await DatabaseTable.instance.database;
@@ -35,6 +37,7 @@ class ReviewBillService {
         'Total_Amount': totalAmount,
         'Bill_Date': DateTime.now().toIso8601String(),
         'Bill_Mode_Id': billModeId,
+      
       });
 
       // Insert Bill Details
