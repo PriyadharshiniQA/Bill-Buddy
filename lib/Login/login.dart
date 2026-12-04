@@ -4,6 +4,7 @@ import 'package:billbuddy/Navigation/main_navigation.dart';
 import 'package:billbuddy/SignUp/AddCounter.dart';
 import 'package:billbuddy/SignUp/sign_up.dart';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -25,113 +26,117 @@ class _LoginPageState extends State<LoginPage> {
   final FocusNode passwordVisibilityFocusNode = FocusNode(skipTraversal: true);
 
   bool isPasswordVisible = false;
+  String userMode = '';
 
- 
+  @override
+  void initState() {
+    super.initState();
+    loadUserMode();
+  }
+
+  Future<void> loadUserMode() async {
+    final prefs = await SharedPreferences.getInstance();
+
+    if (!mounted) return;
+
+    setState(() {
+      userMode = prefs.getString('user_mode') ?? '';
+    });
+  }
+
   // Login Validation using SQLite
-  
-Future<void> signIn() async {
-  try {
-    // 1. Get Database
-    final db = await DatabaseTable.instance.database;
 
-    // 2. Check whether Users table is empty
-    final userCount = await db.rawQuery(
-      'SELECT COUNT(*) AS TotalUsers FROM Users'
-    );
+  Future<void> signIn() async {
+    try {
+      // 1. Get Database
+      final db = await DatabaseTable.instance.database;
 
-    final int totalUsers =
-        userCount.first['TotalUsers'] as int;
-
-    // 3. If database has no users
-    if (totalUsers == 0) {
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('No users registered. Please Sign Up first.'),
-          backgroundColor: Colors.orange,
-        ),
+      // 2. Check whether Users table is empty
+      final userCount = await db.rawQuery(
+        'SELECT COUNT(*) AS TotalUsers FROM Users',
       );
-      return;
-    }
 
-    // 4. Get entered values
-    String username = usernameController.text.trim();
-    String password = passwordController.text;
+      final int totalUsers = userCount.first['TotalUsers'] as int;
 
-    // 5. Check empty fields
-    if (username.isEmpty || password.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please enter Username and Password'),
-          backgroundColor: Colors.red,
-        ),
-      );
-      return;
-    }
-
-    // 6. Fetch user from SQLite
-    final userData = await db.query(
-      'Users',
-      where: 'User_Name = ? AND Is_Active = ?',
-      whereArgs: [username, 1],
-      limit: 1,
-    );
-
-    
-   
-    // 7. Check user and password
-    if (userData.isNotEmpty) {
-      String storedPassword =
-          userData.first['PassWord'].toString();
-
-      if (password == storedPassword) {
-
-        // Get logged-in User ID
-        final int userId =
-            userData.first['User_Id'] as int;
-
-        // Get assigned Counter Name
-        final String? counterName =
-            await DatabaseTable.instance.getUserCounterName(userId);
-
+      // 3. If database has no users
+      if (totalUsers == 0) {
         if (!mounted) return;
 
-        // Navigate to Main Navigation
-        Navigator.pushAndRemoveUntil(
-          context,
-          MaterialPageRoute(
-            builder: (context) => MainNavigationPage(
-              counterName: counterName ?? 'No Counter',
-               userId: userId,
-            ),
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('No users registered. Please Sign Up first.'),
+            backgroundColor: Colors.orange,
           ),
-          (route) => false,
         );
+        return;
+      }
 
+      // 4. Get entered values
+      String username = usernameController.text.trim();
+      String password = passwordController.text;
+
+      // 5. Check empty fields
+      if (username.isEmpty || password.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Please enter Username and Password'),
+            backgroundColor: Colors.red,
+          ),
+        );
+        return;
+      }
+
+      // 6. Fetch user from SQLite
+      final userData = await db.query(
+        'Users',
+        where: 'User_Name = ? AND Is_Active = ?',
+        whereArgs: [username, 1],
+        limit: 1,
+      );
+
+      // 7. Check user and password
+      if (userData.isNotEmpty) {
+        String storedPassword = userData.first['PassWord'].toString();
+
+        if (password == storedPassword) {
+          // Get logged-in User ID
+          final int userId = userData.first['User_Id'] as int;
+
+          // Get assigned Counter Name
+          final String? counterName = await DatabaseTable.instance
+              .getUserCounterName(userId);
+
+          if (!mounted) return;
+
+          // Navigate to Main Navigation
+          Navigator.pushAndRemoveUntil(
+            context,
+            MaterialPageRoute(
+              builder: (context) => MainNavigationPage(
+                counterName: counterName ?? 'No Counter',
+                userId: userId,
+              ),
+            ),
+            (route) => false,
+          );
+        } else {
+          showLoginError('Invalid Username or Password');
+        }
       } else {
         showLoginError('Invalid Username or Password');
       }
-    } else {
-      showLoginError('Invalid Username or Password');
+    } catch (e) {
+      if (!mounted) return;
+      showLoginError('Login Error: $e');
     }
-
-
-  } catch (e) {
-    if (!mounted) return;
-    showLoginError('Login Error: $e');
   }
-}
 
-// Common Login Error Message
-void showLoginError(String message) {
-  ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(
-      content: Text(message),
-      backgroundColor: Colors.red,
-    ),
-  );
-}
+  // Common Login Error Message
+  void showLoginError(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), backgroundColor: Colors.red),
+    );
+  }
 
   @override
   void dispose() {
@@ -330,34 +335,36 @@ void showLoginError(String message) {
                     const SizedBox(height: 20),
 
                     // Sign Up Navigation
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Text(
-                          "Don't have an account?",
-                          style: TextStyle(fontSize: 14, color: Colors.grey),
-                        ),
+                    if (userMode == 'Single User') ...[
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Text(
+                            "Don't have an account?",
+                            style: TextStyle(fontSize: 14, color: Colors.grey),
+                          ),
 
-                        TextButton(
-                          onPressed: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) => const SignUpPage(),
+                          TextButton(
+                            onPressed: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) => const SignUpPage(),
+                                ),
+                              );
+                            },
+                            child: const Text(
+                              'Sign Up',
+                              style: TextStyle(
+                                color: Colors.indigo,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 14,
                               ),
-                            );
-                          },
-                          child: const Text(
-                            'Sign Up',
-                            style: TextStyle(
-                              color: Colors.indigo,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 14,
                             ),
                           ),
-                        ),
-                      ],
-                    ),
+                        ],
+                      ),
+                    ],
                   ],
                 ),
               ),

@@ -21,6 +21,7 @@ class _UserModeState extends State<UserMode> {
   String selectedMode = 'Single User';
 
   final TextEditingController networkPathController = TextEditingController();
+  final FocusNode tryAgainFocusNode = FocusNode();
 
   bool isLoading = true;
 
@@ -31,6 +32,8 @@ class _UserModeState extends State<UserMode> {
   @override
   void initState() {
     super.initState();
+    FocusManager.instance.highlightStrategy =
+        FocusHighlightStrategy.alwaysTraditional;
 
     loadSavedSettings();
   }
@@ -66,6 +69,7 @@ class _UserModeState extends State<UserMode> {
   @override
   void dispose() {
     networkPathController.dispose();
+    tryAgainFocusNode.dispose();
     super.dispose();
   }
 
@@ -228,7 +232,6 @@ class _UserModeState extends State<UserMode> {
       }
       try {
         // 2. Check Network Folder Exists
-        // 2. Check Network Folder Exists
         final dbFolder = Directory(folderPath);
 
         if (!await dbFolder.exists()) {
@@ -263,8 +266,18 @@ class _UserModeState extends State<UserMode> {
             barrierDismissible: false,
 
             builder: (dialogContext) {
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (tryAgainFocusNode.context != null &&
+                    tryAgainFocusNode.canRequestFocus) {
+                  tryAgainFocusNode.requestFocus();
+
+                  debugPrint('Try Again Focus: ${tryAgainFocusNode.hasFocus}');
+                }
+              });
+
               return AlertDialog(
                 title: const Text('Database Not Found'),
+                icon: Icon(Icons.error_outline, size: 30, color: Colors.orange),
 
                 content: const Text(
                   'Database does not exist in the given Network Path.\n\n'
@@ -272,20 +285,22 @@ class _UserModeState extends State<UserMode> {
                 ),
 
                 actions: [
-                  // Try Again Later
-                  TextButton(
-                    onPressed: () {
-                      Navigator.pop(dialogContext, false);
-                    },
-                    child: const Text('Try Again Later'),
-                  ),
-
                   // OK
                   ElevatedButton(
                     onPressed: () {
                       Navigator.pop(dialogContext, true);
                     },
                     child: const Text('OK'),
+                  ),
+                  // Try Again Later
+                  TextButton(
+                    focusNode: tryAgainFocusNode,
+                    autofocus: true,
+
+                    onPressed: () {
+                      Navigator.pop(dialogContext, false);
+                    },
+                    child: const Text('Try Again Later'),
                   ),
                 ],
               );
@@ -306,11 +321,20 @@ class _UserModeState extends State<UserMode> {
 
         if (!mounted) return;
 
-        // 8. Navigate to Signup Page
-        Navigator.push(
-          context,
-          MaterialPageRoute(builder: (context) => const SignUpPage()),
-        );
+        //Navigate based on database status
+        if (databaseExists) {
+          // Existing Database → Login Page
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(builder: (context) => const LoginPage()),
+          );
+        } else {
+          // New Database → Signup Page
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (context) => const SignUpPage()),
+          );
+        }
       } catch (e) {
         if (!mounted) return;
 

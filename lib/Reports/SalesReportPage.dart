@@ -1,20 +1,20 @@
-
-
 import 'package:billbuddy/DatabaseTable/database_table.dart';
 import 'package:billbuddy/Reports/SalesReportList%20.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 class SalesReportPage extends StatefulWidget {
-  const SalesReportPage({super.key,
-  });
+  final int userId;
+
+  const SalesReportPage({super.key, required this.userId});
 
   @override
   State<SalesReportPage> createState() => _SalesReportPageState();
 }
 
 class _SalesReportPageState extends State<SalesReportPage> {
-
+  int? userTypeId;
+  int? counterId;
   // Variables
   DateTime fromDate = DateTime.now();
   DateTime toDate = DateTime.now();
@@ -22,10 +22,34 @@ class _SalesReportPageState extends State<SalesReportPage> {
   String selectedPaymentMode = 'All';
 
   List<String> paymentModes = ['All'];
+  @override
+  void initState() {
+    super.initState();
+    getPaymentModes();
+    getUserDetails();
+  }
+
+  Future<void> getUserDetails() async {
+    final userType = await DatabaseTable.instance.getUserTypeId(widget.userId);
+
+    final counter = await DatabaseTable.instance.getUserCounterId(
+      widget.userId,
+    );
+
+    if (!mounted) return;
+
+    setState(() {
+      userTypeId = userType;
+      counterId = counter;
+    });
+
+    debugPrint('Report User ID: ${widget.userId}');
+    debugPrint('Report User Type ID: $userTypeId');
+    debugPrint('Report Counter ID: $counterId');
+  }
 
   // Load Payment Modes
   Future<void> getPaymentModes() async {
-
     final db = await DatabaseTable.instance.database;
 
     final result = await db.query(
@@ -40,16 +64,13 @@ class _SalesReportPageState extends State<SalesReportPage> {
     setState(() {
       paymentModes = [
         'All',
-        ...result.map(
-          (item) => item['Bill_Mode_Name'].toString(),
-        ),
+        ...result.map((item) => item['Bill_Mode_Name'].toString()),
       ];
     });
   }
 
   // From Date
   Future<void> selectedFromDate() async {
-
     DateTime? pickedDate = await showDatePicker(
       context: context,
       initialDate: fromDate,
@@ -70,7 +91,6 @@ class _SalesReportPageState extends State<SalesReportPage> {
 
   // To Date
   Future<void> selectToDate() async {
-
     DateTime? pickedDate = await showDatePicker(
       context: context,
       initialDate: toDate.isBefore(fromDate) ? fromDate : toDate,
@@ -108,7 +128,6 @@ class _SalesReportPageState extends State<SalesReportPage> {
 
   // Payment Mode Dropdown
   Widget paymentModeDropdown() {
-
     return DropdownButtonFormField<String>(
       value: selectedPaymentMode,
 
@@ -118,10 +137,7 @@ class _SalesReportPageState extends State<SalesReportPage> {
       ),
 
       items: paymentModes.map((mode) {
-        return DropdownMenuItem<String>(
-          value: mode,
-          child: Text(mode),
-        );
+        return DropdownMenuItem<String>(value: mode, child: Text(mode));
       }).toList(),
 
       onChanged: (value) {
@@ -134,16 +150,10 @@ class _SalesReportPageState extends State<SalesReportPage> {
     );
   }
 
-  @override
-  void initState() {
-    super.initState();
-    getPaymentModes();
-  }
 
   // Main UI
   @override
   Widget build(BuildContext context) {
-
     return Scaffold(
       backgroundColor: const Color.fromARGB(255, 234, 234, 234),
 
@@ -152,10 +162,7 @@ class _SalesReportPageState extends State<SalesReportPage> {
 
         title: Text(
           'Sales Report',
-          style: GoogleFonts.poppins(
-            fontSize: 20,
-            fontWeight: FontWeight.bold,
-          ),
+          style: GoogleFonts.poppins(fontSize: 20, fontWeight: FontWeight.bold),
         ),
       ),
 
@@ -164,11 +171,9 @@ class _SalesReportPageState extends State<SalesReportPage> {
 
         child: Column(
           children: [
-
             // From Date and To Date
             Row(
               children: [
-
                 Expanded(
                   child: datePickerField(
                     label: 'From Date',
@@ -186,7 +191,6 @@ class _SalesReportPageState extends State<SalesReportPage> {
                     onTap: selectToDate,
                   ),
                 ),
-
               ],
             ),
 
@@ -202,8 +206,8 @@ class _SalesReportPageState extends State<SalesReportPage> {
               fromDate: fromDate,
               toDate: toDate,
               selectedPaymentMode: selectedPaymentMode,
+              userId: widget.userId,
             ),
-
           ],
         ),
       ),

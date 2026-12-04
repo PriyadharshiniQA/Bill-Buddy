@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -36,12 +35,13 @@ class NewBillList extends StatelessWidget {
             hintText: 'Search by items here...',
             filled: true,
             fillColor: Colors.white,
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(15),
-            ),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(15)),
             suffixIcon: searchController.text.isNotEmpty
                 ? IconButton(
-                    onPressed: searchController.clear,
+                    onPressed: () {
+                      searchController.clear();
+                      onSearchChanged();
+                    },
                     icon: const Icon(Icons.clear),
                   )
                 : null,
@@ -75,13 +75,8 @@ class NewBillList extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       IconButton(
-                        onPressed: quantity > 0
-                            ? () => onDecrease(id)
-                            : null,
-                        icon: const Icon(
-                          Icons.remove,
-                          color: Colors.indigo,
-                        ),
+                        onPressed: quantity > 0 ? () => onDecrease(id) : null,
+                        icon: const Icon(Icons.remove, color: Colors.indigo),
                       ),
 
                       SizedBox(
@@ -99,20 +94,14 @@ class NewBillList extends StatelessWidget {
                             contentPadding: EdgeInsets.zero,
                           ),
                           onChanged: (value) {
-                            onQuantityChanged(
-                              id,
-                              int.tryParse(value) ?? 0,
-                            );
+                            onQuantityChanged(id, int.tryParse(value) ?? 0);
                           },
                         ),
                       ),
 
                       IconButton(
                         onPressed: () => onIncrease(id),
-                        icon: const Icon(
-                          Icons.add,
-                          color: Colors.indigo,
-                        ),
+                        icon: const Icon(Icons.add, color: Colors.indigo),
                       ),
                     ],
                   ),

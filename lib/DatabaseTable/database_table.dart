@@ -1,4 +1,5 @@
 import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart' as mobile;
@@ -137,6 +138,15 @@ class DatabaseTable {
       )
     ''');
 
+    //User Type
+
+    await db.execute('''Create Table User_Type(
+    User_TypeId integer Primary Key AutoIncrement,
+    User_TypeName Text ,
+    Is_Active integer not null default 1
+    
+    )''');
+
     //Counter
     await db.execute('''Create Table Counter(
     Counter_Id integer Primary Key AutoIncrement,
@@ -154,8 +164,11 @@ class DatabaseTable {
       Confirm_Password Text not null,
       Counter_Id integer not null,
       Is_Active integer not null default 1,
+      User_TypeId integer null,
       Foreign key (Counter_Id)
-      References Counter (Counter_Id)
+      References Counter (Counter_Id),
+      Foreign key (User_TypeId)
+      references User_Type (User_TypeId)
       
       )''');
 
@@ -215,7 +228,45 @@ class DatabaseTable {
 
       )
     ''');
+    // Insert default User Roles
+    await insertDefaultUserRoles(db);
   }
+
+  //Insert Default User Roles
+  Future<void> insertDefaultUserRoles(mobile.Database db) async {
+    final defaultRoles = ['Admin', 'Manager', 'User Counter'];
+    for (final role in defaultRoles) {
+      final existingRole = await db.query(
+        'User_Type',
+        where: 'User_TypeName=?',
+        whereArgs: [role],
+      );
+      if (existingRole.isEmpty) {
+        await db.insert('User_Type', {'User_TypeName': role, 'Is_Active': 1});
+      }
+    }
+  }
+
+  // Get Active User Roles
+  Future<List<Map<String, dynamic>>> getUserRoles() async {
+    final db = await database;
+
+    final result = await db.query(
+      'User_Type',
+      where: 'Is_Active = ?',
+      whereArgs: [1],
+      orderBy: 'User_TypeId ASC',
+    );
+
+    return result;
+  }
+
+  // //Insert Default Admin Role
+  // await db.insert('User_Type', {
+  //   'User_TypeId': 1,
+  //   'User_TypeName': 'Admin',
+  //   'Is_Active': 1,
+  // }, conflictAlgorithm: mobile.ConflictAlgorithm.ignore);
 
   // Get all Items_Menu records
   Future<List<Map<String, dynamic>>> getItemsMenu() async {
@@ -227,10 +278,11 @@ class DatabaseTable {
   }
 
   // Get Logged-in User Counter Name
-Future<String?> getUserCounterName(int userId) async {
-  final db = await database;
+  Future<String?> getUserCounterName(int userId) async {
+    final db = await database;
 
-  final result = await db.rawQuery('''
+    final result = await db.rawQuery(
+      '''
     SELECT C.Counter_Name
     FROM Users U
     INNER JOIN Counter C
@@ -238,79 +290,94 @@ Future<String?> getUserCounterName(int userId) async {
     WHERE U.User_Id = ?
     AND U.Is_Active = 1
     AND C.Is_Active = 1
-  ''', [userId]);
+  ''',
+      [userId],
+    );
 
-  if (result.isNotEmpty) {
-    return result.first['Counter_Name'].toString();
+    if (result.isNotEmpty) {
+      return result.first['Counter_Name'].toString();
+    }
+
+    return null;
   }
-
-  return null;
-}
 
   /*Get Today's Total Bills and Total Amount.COALESCE() - Purpose of coalesce , the sum result is having null means it stores 0
    . rawQuery is used to select the data*/
 
-  Future<Map<String, dynamic>> getTodayDashboardSummary() async {
+  Future<Map<String, dynamic>> getTodayDashboardSummary({
+    int? counterId,
+  }) async {
     final db = await database;
 
     final result = await db.rawQuery('''
-      SELECT
-        COUNT(Bill_Id) AS TotalBills,
-        COALESCE(SUM(Total_Amount), 0) AS TotalAmount
-
-      FROM Bill_Header
-
-      WHERE date(Bill_Date) = date('now', 'localtime')
-    ''');
+    SELECT
+      COUNT(Bill_Id) AS TotalBills,
+      COALESCE(SUM(Total_Amount), 0) AS TotalAmount
+    FROM Bill_Header
+    WHERE date(Bill_Date) = date('now', 'localtime')
+    ${counterId == null ? '' : 'AND Counter_Id = ?'}
+    ''', counterId == null ? [] : [counterId]);
 
     return result.first;
   }
   //Get Payment Summary
 
-  Future<List<Map<String, dynamic>>> getTodayPaymentSummary() async {
+  Future<List<Map<String, dynamic>>> getTodayPaymentSummary({
+    int? counterId,
+  }) async {
     final db = await database;
 
     final result = await db.rawQuery('''
     SELECT
       M.Bill_Mode_Name AS PaymentMode,
-
       COUNT(H.Bill_Id) AS BillCount,
-
       COALESCE(SUM(H.Total_Amount), 0) AS TotalAmount
-
     FROM Bill_Header H
-
     INNER JOIN Mode_of_Bill M
-    ON H.Bill_Mode_Id = M.Bill_Mode_Id
-
+      ON H.Bill_Mode_Id = M.Bill_Mode_Id
     WHERE date(H.Bill_Date) = date('now', 'localtime')
-
+    ${counterId == null ? '' : 'AND H.Counter_Id = ?'}
     GROUP BY M.Bill_Mode_Id, M.Bill_Mode_Name
-
-  ''');
+    ''', counterId == null ? [] : [counterId]);
 
     return result;
   }
 
-//Get User Counter ID
-Future<int?> getUserCounterId(int userId) async {
-  final db = await database;
+  //Get User Counter ID
+  Future<int?> getUserCounterId(int userId) async {
+    final db = await database;
 
-  final result = await db.rawQuery(
-    '''
+    final result = await db.rawQuery(
+      '''
     SELECT Counter_Id
     FROM Users
     WHERE User_Id = ?
     AND Is_Active = 1
     ''',
-    [userId],
-  );
+      [userId],
+    );
 
-  if (result.isNotEmpty) {
-    return result.first['Counter_Id'] as int;
+    if (result.isNotEmpty) {
+      return result.first['Counter_Id'] as int;
+    }
+
+    return null;
   }
 
-  return null;
-}
+  Future<int?> getUserTypeId(int userId) async {
+    final db = await database;
 
+    final result = await db.query(
+      'Users',
+      columns: ['User_TypeId'],
+      where: 'User_Id = ? AND Is_Active = ?',
+      whereArgs: [userId, 1],
+    );
+
+    if (result.isNotEmpty) {
+      return result.first['User_TypeId'] as int?;
+    }
+
+    return null;
+  }
 }

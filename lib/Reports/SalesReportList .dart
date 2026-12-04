@@ -7,12 +7,14 @@ class SalesReportList extends StatefulWidget {
   final DateTime fromDate;
   final DateTime toDate;
   final String selectedPaymentMode;
+  final int userId;
 
   const SalesReportList({
     super.key,
     required this.fromDate,
     required this.toDate,
     required this.selectedPaymentMode,
+    required this.userId,
   });
 
   @override
@@ -50,6 +52,25 @@ class _SalesReportListState extends State<SalesReportList> {
     });
 
     try {
+      final userTypeId = await DatabaseTable.instance.getUserTypeId(
+        widget.userId,
+      );
+
+      int? counterId;
+
+      if (userTypeId == 3) {
+        counterId = await DatabaseTable.instance.getUserCounterId(
+          widget.userId,
+        );
+
+        if (counterId == null) {
+          throw Exception('User counter not found');
+        }
+      }
+
+      if (userTypeId == null || ![1, 2, 3].contains(userTypeId)) {
+        throw Exception('Invalid user type');
+      }
       final db = await DatabaseTable.instance.database;
 
       // Start Date
@@ -69,35 +90,29 @@ class _SalesReportListState extends State<SalesReportList> {
       // SQL Query
       final result = await db.rawQuery(
         '''
-        SELECT
-          B.Bill_Id,
-          B.Bill_No,
-          B.Total_Amount,
-          B.Bill_Date,
-          B.Bill_Mode_Id,
-          M.Bill_Mode_Name,
-          M.Bill_Prefix
-
-        FROM Bill_Header B
-
-        INNER JOIN Mode_of_Bill M
-        ON B.Bill_Mode_Id = M.Bill_Mode_Id
-
-        WHERE B.Bill_Date >= ?
-        AND B.Bill_Date < ?
-
-        ${paymentMode == 'All' ? '' : 'AND M.Bill_Mode_Name = ?'}
-
-        ORDER BY B.Bill_Date DESC
-        ''',
-
-        paymentMode == 'All'
-            ? [startDate.toIso8601String(), endDate.toIso8601String()]
-            : [
-                startDate.toIso8601String(),
-                endDate.toIso8601String(),
-                paymentMode,
-              ],
+  SELECT
+    B.Bill_Id,
+    B.Bill_No,
+    B.Total_Amount,
+    B.Bill_Date,
+    B.Bill_Mode_Id,
+    M.Bill_Mode_Name,
+    M.Bill_Prefix
+  FROM Bill_Header B
+  INNER JOIN Mode_of_Bill M
+    ON B.Bill_Mode_Id = M.Bill_Mode_Id
+  WHERE B.Bill_Date >= ?
+    AND B.Bill_Date < ?
+    ${userTypeId == 3 ? 'AND B.Counter_Id = ?' : ''}
+    ${paymentMode == 'All' ? '' : 'AND M.Bill_Mode_Name = ?'}
+  ORDER BY B.Bill_Date DESC
+  ''',
+        [
+          startDate.toIso8601String(),
+          endDate.toIso8601String(),
+          if (userTypeId == 3) counterId,
+          if (paymentMode != 'All') paymentMode,
+        ],
       );
 
       if (!mounted) return;
@@ -238,7 +253,7 @@ class _SalesReportListState extends State<SalesReportList> {
                             style: GoogleFonts.poppins(
                               fontSize: 16,
                               fontWeight: FontWeight.bold,
-                              color:Colors.indigo.shade700,
+                              color: Colors.indigo.shade700,
                             ),
                           ),
                         ],

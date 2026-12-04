@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart' as mobile;
-
 import 'package:sqflite_common_ffi/sqflite_ffi.dart' as ffi;
 
 class DatabaseTable {
@@ -14,6 +13,19 @@ class DatabaseTable {
 
   /*? → Initially nullable. _database → Private variable.*/
   static mobile.Database? _database;
+  // Network database folder path for multi user
+  static String? networkDatabasePath;
+
+  Future<void> setNetworkDatabasePath(String? path) async {
+    if (_database != null) {
+      await _database!.close();
+      _database = null;
+    }
+
+    networkDatabasePath = (path == null || path.trim().isEmpty)
+        ? null
+        : path.trim();
+  }
 
   /*Database access . If the Database is already have , it can be reusable or can be initialize.
   Check already have database, 'yes' means returning the existing database or move next step.
@@ -21,64 +33,71 @@ class DatabaseTable {
 
   Future<mobile.Database> get database async {
     if (_database != null) {
-      print("loading the old db");
+      debugPrint('Loading Existing Database');
       return _database!;
     }
 
     _database = await _initDatabase();
+
     return _database!;
   }
-  /*Init Database. mobile.database is the datatype for mobile SQLite package
-  Using 2 packages - mobile, windows.
-  import 'package:sqflite/sqflite.dart' as mobile;
-  import 'package:sqflite_common_ffi/sqflite_ffi.dart' as ffi;
-  */
 
   Future<mobile.Database> _initDatabase() async {
-    /* Windows database.It can execute current platform and windows platform are same.
-  In windows, normal SQFlite implementation can't be used.
-  So initialize the FFI(Foreign Function Interface) implementation. 
-  so it configure the datafactory for windows*/
-
     if (defaultTargetPlatform == TargetPlatform.windows) {
       ffi.sqfliteFfiInit();
-
       ffi.databaseFactory = ffi.databaseFactoryFfi;
 
-      final dbFolder = Directory(r'dataNew\database'); //Relative path
+      late String dbPath;
 
-      if (!await dbFolder.exists()) {
-        await dbFolder.create(recursive: true);
+      // MULTI USER
+      if (networkDatabasePath != null) {
+        final dbFolder = Directory(networkDatabasePath!);
+
+        if (!await dbFolder.exists()) {
+          throw Exception('Network folder is not accessible');
+        }
+
+        dbPath = join(dbFolder.path, 'billbox.db');
+
+        debugPrint('Multi User DB: $dbPath');
       }
+      // SINGLE USER
+      else {
+        final dbFolder = Directory(r'dataNew\database');
 
-      final dbPath = join(dbFolder.path, 'billbox.db');
+        if (!await dbFolder.exists()) {
+          await dbFolder.create(recursive: true);
+        }
 
-      print("Windows Database Path: $dbPath");
+        dbPath = join(dbFolder.path, 'billbox.db');
+
+        debugPrint('Single User DB: $dbPath');
+      }
 
       return await ffi.databaseFactory.openDatabase(
         dbPath,
         options: mobile.OpenDatabaseOptions(
           version: 1,
           onConfigure: (db) async {
-            await db.execute("PRAGMA foreign_keys = ON");
+            await db.execute('PRAGMA foreign_keys = ON');
           },
           onCreate: _createTables,
         ),
       );
     }
-    // Android mobile database.Download packages in terminal flutter pub add sqflite  . it helps to run the app in android
+    // ANDROID
     else {
       final dbFolder = await mobile.getDatabasesPath();
 
       final dbPath = join(dbFolder, 'billbox.db');
 
-      print("Mobile Database Path: $dbPath");
+      debugPrint('Mobile DB: $dbPath');
 
       return await mobile.openDatabase(
         dbPath,
         version: 1,
         onConfigure: (db) async {
-          await db.execute("PRAGMA foreign_keys = ON");
+          await db.execute('PRAGMA foreign_keys = ON');
         },
         onCreate: _createTables,
       );
@@ -87,14 +106,6 @@ class DatabaseTable {
 
   //create all tables
   Future<void> _createTables(mobile.Database db, int version) async {
-    // //Item Category
-    // await db.execute(''' Create Table Item_Category(
-    // Item_Category_Id Integer Primary Key AutoIncrement,
-    // Item_Category_Name Text Not null unique,
-    // Is_Active Integer not null default 1 
-    // )
-    // ''');
-
     // 1. Items Menu Table
     await db.execute('''
       CREATE TABLE Items_Menu (
@@ -102,17 +113,13 @@ class DatabaseTable {
         Item_Menu_Id INTEGER PRIMARY KEY AUTOINCREMENT,
 
         Item_Name TEXT NOT NULL unique,
-        Item_Category_Id integer not null,
 
         Price NUMERIC NOT NULL,
 
         GST_Perc NUMERIC(4,2)Null,
 
-        HSN INTEGER Null  ,
-
-         Is_Active INTEGER NOT NULL DEFAULT 1,
-         Foreign key (Item_Category_Id )
-         references Item_Category (Item_Category_Id)
+        Is_Active Integer NOT NULL default 1
+        
 
       )
     ''');
@@ -131,6 +138,40 @@ class DatabaseTable {
       )
     ''');
 
+    //User Type
+
+    await db.execute('''Create Table User_Type(
+    User_TypeId integer Primary Key AutoIncrement,
+    User_TypeName Text ,
+    Is_Active integer not null default 1
+    
+    )''');
+
+    //Counter
+    await db.execute('''Create Table Counter(
+    Counter_Id integer Primary Key AutoIncrement,
+    Counter_Name Text Unique Not null,
+    Is_Active integer not null default 1
+    
+    )''');
+
+    //User Table
+    await db.execute('''Create Table Users(
+      User_Id integer Primary Key AutoIncrement,
+      User_Name Text Unique not null,
+      Email_Id Text Unique not null,
+      PassWord Text  not null,
+      Confirm_Password Text not null,
+      Counter_Id integer not null,
+      Is_Active integer not null default 1,
+      User_TypeId integer null,
+      Foreign key (Counter_Id)
+      References Counter (Counter_Id),
+      Foreign key (User_TypeId)
+      references User_Type (User_TypeId)
+      
+      )''');
+
     // 3. Bill Header Table
     await db.execute('''
       CREATE TABLE Bill_Header (
@@ -148,10 +189,13 @@ class DatabaseTable {
         Bill_Date TEXT  NOT NULL,
 
         Bill_Mode_Id INTEGER NOT NULL,
-        MCH_Code Text (20),
+        Counter_Id integer not null,
 
         FOREIGN KEY (Bill_Mode_Id)
-        REFERENCES Mode_of_Bill(Bill_Mode_Id)
+        REFERENCES Mode_of_Bill(Bill_Mode_Id),
+
+        Foreign key (Counter_Id)
+        References Counter(Counter_Id)
 
       )
     ''');
@@ -175,16 +219,58 @@ class DatabaseTable {
         Tax_Amount NUMERIC(10,2) null,
 
         Line_Total NUMERIC(10,2) NOT NULL,
+        User_TypeId integer null,
 
         FOREIGN KEY (Bill_Id)
         REFERENCES Bill_Header(Bill_Id),
 
         FOREIGN KEY (Item_Menu_Id)       
-         REFERENCES Items_Menu(Item_Menu_Id)
+         REFERENCES Items_Menu(Item_Menu_Id),
+
+         Foreign Key (User_TypeId)
+         REFERENCES  User_Type(User_TypeId)
 
       )
     ''');
+    // Insert default User Roles
+    await insertDefaultUserRoles(db);
   }
+
+  //Insert Default User Roles
+  Future<void> insertDefaultUserRoles(mobile.Database db) async {
+    final defaultRoles = ['Admin', 'Manager', 'User Counter'];
+    for (final role in defaultRoles) {
+      final existingRole = await db.query(
+        'User_Type',
+        where: 'User_TypeName=?',
+        whereArgs: [role],
+      );
+      if (existingRole.isEmpty) {
+        await db.insert('User_Type', {'User_TypeName': role, 'Is_Active': 1});
+      }
+    }
+  }
+
+  // Get Active User Roles
+  Future<List<Map<String, dynamic>>> getUserRoles() async {
+    final db = await database;
+
+    final result = await db.query(
+      'User_Type',
+      where: 'Is_Active = ?',
+      whereArgs: [1],
+      orderBy: 'User_TypeId ASC',
+    );
+
+    return result;
+  }
+
+  // //Insert Default Admin Role
+  // await db.insert('User_Type', {
+  //   'User_TypeId': 1,
+  //   'User_TypeName': 'Admin',
+  //   'Is_Active': 1,
+  // }, conflictAlgorithm: mobile.ConflictAlgorithm.ignore);
 
   // Get all Items_Menu records
   Future<List<Map<String, dynamic>>> getItemsMenu() async {
@@ -193,6 +279,30 @@ class DatabaseTable {
     final records = await db.query('Items_Menu');
 
     return records;
+  }
+
+  // Get Logged-in User Counter Name
+  Future<String?> getUserCounterName(int userId) async {
+    final db = await database;
+
+    final result = await db.rawQuery(
+      '''
+    SELECT C.Counter_Name
+    FROM Users U
+    INNER JOIN Counter C
+    ON U.Counter_Id = C.Counter_Id
+    WHERE U.User_Id = ?
+    AND U.Is_Active = 1
+    AND C.Is_Active = 1
+  ''',
+      [userId],
+    );
+
+    if (result.isNotEmpty) {
+      return result.first['Counter_Name'].toString();
+    }
+
+    return null;
   }
 
   /*Get Today's Total Bills and Total Amount.COALESCE() - Purpose of coalesce , the sum result is having null means it stores 0
@@ -238,5 +348,43 @@ class DatabaseTable {
   ''');
 
     return result;
+  }
+
+  //Get User Counter ID
+  Future<int?> getUserCounterId(int userId) async {
+    final db = await database;
+
+    final result = await db.rawQuery(
+      '''
+    SELECT Counter_Id
+    FROM Users
+    WHERE User_Id = ?
+    AND Is_Active = 1
+    ''',
+      [userId],
+    );
+
+    if (result.isNotEmpty) {
+      return result.first['Counter_Id'] as int;
+    }
+
+    return null;
+  }
+
+  Future<int?> getUserTypeId(int userId) async {
+    final db = await database;
+
+    final result = await db.query(
+      'Users',
+      columns: ['User_TypeId'],
+      where: 'User_Id = ? AND Is_Active = ?',
+      whereArgs: [userId, 1],
+    );
+
+    if (result.isNotEmpty) {
+      return result.first['User_TypeId'] as int?;
+    }
+
+    return null;
   }
 }

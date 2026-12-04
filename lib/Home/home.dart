@@ -7,7 +7,9 @@ import 'package:intl/intl.dart';
 import 'payment_summary.dart';
 
 class HomePage extends StatefulWidget {
-  const HomePage({super.key});
+  final int userId;
+
+  const HomePage({super.key, required this.userId});
 
   @override
   State<HomePage> createState() => HomePageState();
@@ -18,26 +20,92 @@ class HomePageState extends State<HomePage> {
   double totalAmount = 0;
 
   List<Map<String, dynamic>> paymentSummary = [];
+  String userName = '';
+  String userRole = '';
 
   @override
   void initState() {
     super.initState();
     loadDashboard();
+    loadUserName();
+    loadUserRole();
   }
 
   Future<void> loadDashboard() async {
-    final billData = await DatabaseTable.instance.getTodayDashboardSummary();
+    final userTypeId = await DatabaseTable.instance.getUserTypeId(
+      widget.userId,
+    );
 
-    final paymentData = await DatabaseTable.instance.getTodayPaymentSummary();
+    if (userTypeId == null || ![1, 2, 3].contains(userTypeId)) {
+      throw Exception('Invalid user type');
+    }
+
+    int? counterId;
+
+    // User Type 3 - Assigned Counter Only
+    if (userTypeId == 3) {
+      counterId = await DatabaseTable.instance.getUserCounterId(widget.userId);
+
+      if (counterId == null) {
+        throw Exception('User counter not found');
+      }
+    }
+
+    // Dashboard Summary
+    final billData = await DatabaseTable.instance.getTodayDashboardSummary(
+      counterId: counterId,
+    );
+
+    // Payment Summary
+    final paymentData = await DatabaseTable.instance.getTodayPaymentSummary(
+      counterId: counterId,
+    );
 
     if (!mounted) return;
 
     setState(() {
       totalBills = billData['TotalBills'] as int;
       totalAmount = (billData['TotalAmount'] as num).toDouble();
-
       paymentSummary = paymentData;
     });
+  }
+
+  Future<void> loadUserName() async {
+    final db = await DatabaseTable.instance.database;
+
+    final result = await db.query(
+      'Users',
+      columns: ['User_Name'],
+      where: 'User_Id = ?',
+      whereArgs: [widget.userId],
+    );
+
+    if (result.isNotEmpty && mounted) {
+      setState(() {
+        userName = result.first['User_Name'].toString();
+      });
+    }
+  }
+
+  Future<void> loadUserRole() async {
+    final db = await DatabaseTable.instance.database;
+
+    final result = await db.rawQuery(
+      '''
+    SELECT UT.User_TypeName
+    FROM Users U
+    INNER JOIN User_Type UT
+    ON U.User_TypeId = UT.User_TypeId
+    WHERE U.User_Id = ?
+  ''',
+      [widget.userId],
+    );
+
+    if (result.isNotEmpty && mounted) {
+      setState(() {
+        userRole = result.first['User_TypeName'].toString();
+      });
+    }
   }
 
   @override
@@ -56,7 +124,48 @@ class HomePageState extends State<HomePage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Today\'s Overview',
+                '🌟 Keep Shining, $userName!',
+                style: GoogleFonts.poppins(
+                  fontSize: 26,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.indigo,
+                ),
+              ),
+
+              const SizedBox(height: 10),
+
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 5,
+                ),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFE8EAF6),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.verified_user_outlined,
+                      size: 15,
+                      color: Colors.indigo,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      userRole,
+                      style: GoogleFonts.poppins(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.indigo,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 15),
+              Text(
+                'Today\'s  Overview',
                 style: GoogleFonts.poppins(
                   fontSize: 20,
                   fontWeight: FontWeight.bold,
@@ -80,7 +189,8 @@ class HomePageState extends State<HomePage> {
                         Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (context) => const SalesReportPage(),
+                            builder: (context) =>
+                                SalesReportPage(userId: widget.userId),
                           ),
                         );
                       },
@@ -101,7 +211,8 @@ class HomePageState extends State<HomePage> {
                         Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (context) => SalesReportPage(),
+                            builder: (context) =>
+                                SalesReportPage(userId: widget.userId),
                           ),
                         );
                       },
