@@ -2,7 +2,6 @@ import 'package:billbuddy/DatabaseTable/database_table.dart';
 import 'package:billbuddy/SignUp/AddCounter.dart';
 import 'package:billbuddy/UserManagement/User_Database.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_launcher_icons/xml_templates.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 class Adduser extends StatefulWidget {

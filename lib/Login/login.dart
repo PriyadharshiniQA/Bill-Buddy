@@ -1,7 +1,6 @@
 import 'package:billbuddy/CheckUsers/UserModePage.dart';
 import 'package:billbuddy/DatabaseTable/database_table.dart';
 import 'package:billbuddy/Navigation/main_navigation.dart';
-import 'package:billbuddy/SignUp/AddCounter.dart';
 import 'package:billbuddy/SignUp/sign_up.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
