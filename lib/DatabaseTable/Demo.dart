@@ -155,6 +155,8 @@ class DatabaseTable {
     
     )''');
 
+
+
     //User Table
     await db.execute('''Create Table Users(
       User_Id integer Primary Key AutoIncrement,
@@ -162,7 +164,7 @@ class DatabaseTable {
       Email_Id Text Unique not null,
       PassWord Text  not null,
       Confirm_Password Text not null,
-      Counter_Id integer not null,
+      Counter_Id integer null,
       Is_Active integer not null default 1,
       User_TypeId integer null,
       Foreign key (Counter_Id)
@@ -171,6 +173,33 @@ class DatabaseTable {
       references User_Type (User_TypeId)
       
       )''');
+
+      // Branch Manager Mapping Table
+    await db.execute('''Create Table BM_Mapping(
+    BM_Id integer Primary Key AutoIncrement,
+    User_Id integer not null,
+     Counter_Id integer not null Unique,
+     Foreign Key (User_Id)
+     references Users (User_Id),
+
+     Foreign key (Counter_Id)
+     references Counter(Counter_Id)
+     
+     )''');
+
+     //Manager Mapping Table
+     await db.execute('''Create Table Manager_Mapping(
+     MM_Id integer Primary key AutoIncrement,
+     User_Id integer not null,
+     BM_Id integer not null,
+
+     Foreign key (User_Id)
+     references Users (User_Id),
+
+     Foreign Key (BM_Id)
+     references BM_Mapping (BM_Id)
+     
+     )''');
 
     // 3. Bill Header Table
     await db.execute('''
@@ -195,7 +224,7 @@ class DatabaseTable {
         REFERENCES Mode_of_Bill(Bill_Mode_Id),
 
         Foreign key (Counter_Id)
-        References Counter(Counter_Id)
+        references Counter(Counter_Id)
 
       )
     ''');
@@ -219,16 +248,12 @@ class DatabaseTable {
         Tax_Amount NUMERIC(10,2) null,
 
         Line_Total NUMERIC(10,2) NOT NULL,
-        User_TypeId integer null,
 
         FOREIGN KEY (Bill_Id)
         REFERENCES Bill_Header(Bill_Id),
 
         FOREIGN KEY (Item_Menu_Id)       
-         REFERENCES Items_Menu(Item_Menu_Id),
-
-         Foreign Key (User_TypeId)
-         REFERENCES  User_Type(User_TypeId)
+         REFERENCES Items_Menu(Item_Menu_Id)
 
       )
     ''');
@@ -238,7 +263,7 @@ class DatabaseTable {
 
   //Insert Default User Roles
   Future<void> insertDefaultUserRoles(mobile.Database db) async {
-    final defaultRoles = ['Admin', 'Manager', 'User Counter'];
+    final defaultRoles = ['Admin', 'Manager', 'Branch Manager', 'User Counter'];
     for (final role in defaultRoles) {
       final existingRole = await db.query(
         'User_Type',
@@ -308,44 +333,41 @@ class DatabaseTable {
   /*Get Today's Total Bills and Total Amount.COALESCE() - Purpose of coalesce , the sum result is having null means it stores 0
    . rawQuery is used to select the data*/
 
-  Future<Map<String, dynamic>> getTodayDashboardSummary() async {
+  Future<Map<String, dynamic>> getTodayDashboardSummary({
+    int? counterId,
+  }) async {
     final db = await database;
 
     final result = await db.rawQuery('''
-      SELECT
-        COUNT(Bill_Id) AS TotalBills,
-        COALESCE(SUM(Total_Amount), 0) AS TotalAmount
-
-      FROM Bill_Header
-
-      WHERE date(Bill_Date) = date('now', 'localtime')
-    ''');
+    SELECT
+      COUNT(Bill_Id) AS TotalBills,
+      COALESCE(SUM(Total_Amount), 0) AS TotalAmount
+    FROM Bill_Header
+    WHERE date(Bill_Date) = date('now', 'localtime')
+    ${counterId == null ? '' : 'AND Counter_Id = ?'}
+    ''', counterId == null ? [] : [counterId]);
 
     return result.first;
   }
   //Get Payment Summary
 
-  Future<List<Map<String, dynamic>>> getTodayPaymentSummary() async {
+  Future<List<Map<String, dynamic>>> getTodayPaymentSummary({
+    int? counterId,
+  }) async {
     final db = await database;
 
     final result = await db.rawQuery('''
     SELECT
       M.Bill_Mode_Name AS PaymentMode,
-
       COUNT(H.Bill_Id) AS BillCount,
-
       COALESCE(SUM(H.Total_Amount), 0) AS TotalAmount
-
     FROM Bill_Header H
-
     INNER JOIN Mode_of_Bill M
-    ON H.Bill_Mode_Id = M.Bill_Mode_Id
-
+      ON H.Bill_Mode_Id = M.Bill_Mode_Id
     WHERE date(H.Bill_Date) = date('now', 'localtime')
-
+    ${counterId == null ? '' : 'AND H.Counter_Id = ?'}
     GROUP BY M.Bill_Mode_Id, M.Bill_Mode_Name
-
-  ''');
+    ''', counterId == null ? [] : [counterId]);
 
     return result;
   }
@@ -365,7 +387,7 @@ class DatabaseTable {
     );
 
     if (result.isNotEmpty) {
-      return result.first['Counter_Id'] as int;
+      return result.first['Counter_Id'] as int?;
     }
 
     return null;

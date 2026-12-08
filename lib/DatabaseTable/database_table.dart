@@ -155,6 +155,8 @@ class DatabaseTable {
     
     )''');
 
+
+
     //User Table
     await db.execute('''Create Table Users(
       User_Id integer Primary Key AutoIncrement,
@@ -162,7 +164,7 @@ class DatabaseTable {
       Email_Id Text Unique not null,
       PassWord Text  not null,
       Confirm_Password Text not null,
-      Counter_Id integer not null,
+      Counter_Id integer null,
       Is_Active integer not null default 1,
       User_TypeId integer null,
       Foreign key (Counter_Id)
@@ -171,6 +173,33 @@ class DatabaseTable {
       references User_Type (User_TypeId)
       
       )''');
+
+      // Branch Manager Mapping Table
+    await db.execute('''Create Table BM_Mapping(
+    BM_Id integer Primary Key AutoIncrement,
+    User_Id integer not null,
+     Counter_Id integer not null Unique,
+     Foreign Key (User_Id)
+     references Users (User_Id),
+
+     Foreign key (Counter_Id)
+     references Counter(Counter_Id)
+     
+     )''');
+
+     //Manager Mapping Table
+     await db.execute('''Create Table Manager_Mapping(
+     MM_Id integer Primary key AutoIncrement,
+     User_Id integer not null,
+     BM_Id integer not null Unique,
+
+     Foreign key (User_Id)
+     references Users (User_Id),
+
+     Foreign Key (BM_Id)
+     references BM_Mapping (BM_Id)
+     
+     )''');
 
     // 3. Bill Header Table
     await db.execute('''
@@ -234,7 +263,7 @@ class DatabaseTable {
 
   //Insert Default User Roles
   Future<void> insertDefaultUserRoles(mobile.Database db) async {
-    final defaultRoles = ['Admin', 'Manager', 'User Counter'];
+    final defaultRoles = ['Admin', 'Manager', 'Branch Manager', 'User Counter'];
     for (final role in defaultRoles) {
       final existingRole = await db.query(
         'User_Type',
@@ -358,7 +387,7 @@ class DatabaseTable {
     );
 
     if (result.isNotEmpty) {
-      return result.first['Counter_Id'] as int;
+      return result.first['Counter_Id'] as int?;
     }
 
     return null;

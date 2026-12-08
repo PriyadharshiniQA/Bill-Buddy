@@ -1,4 +1,3 @@
-
 import 'package:billbuddy/UserManagement/Edituser.dart';
 import 'package:billbuddy/UserManagement/User_Database.dart';
 import 'package:flutter/material.dart';
@@ -7,10 +6,7 @@ import 'package:google_fonts/google_fonts.dart';
 class UserList extends StatefulWidget {
   final String searchText;
 
-  const UserList({
-    super.key,
-    required this.searchText,
-  });
+  const UserList({super.key, required this.searchText});
 
   @override
   State<UserList> createState() => _UserListState();
@@ -22,8 +18,7 @@ class _UserListState extends State<UserList> {
   String searchText = '';
   bool isLoading = true;
 
-  final TextEditingController searchController =
-      TextEditingController();
+  final TextEditingController searchController = TextEditingController();
 
   @override
   void initState() {
@@ -65,11 +60,8 @@ class _UserListState extends State<UserList> {
         isLoading = false;
       });
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Failed to load users: $e'),
-        ),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Failed to load users: $e')));
     }
   }
 
@@ -77,14 +69,11 @@ class _UserListState extends State<UserList> {
   Widget build(BuildContext context) {
     // Search filter
     final filteredUsers = userList.where((user) {
-      final name =
-          (user['User_Name'] ?? '').toString().toLowerCase();
+      final name = (user['User_Name'] ?? '').toString().toLowerCase();
 
-      final role =
-          (user['User_TypeName'] ?? '').toString().toLowerCase();
+      final role = (user['User_TypeName'] ?? '').toString().toLowerCase();
 
-      final counter =
-          (user['Counter_Name'] ?? '').toString().toLowerCase();
+      final counter = (user['Counter_Names'] ?? '').toString().toLowerCase();
 
       final search = searchText.trim().toLowerCase();
 
@@ -96,7 +85,6 @@ class _UserListState extends State<UserList> {
     return Expanded(
       child: Column(
         children: [
-
           // Search Field
           Padding(
             padding: const EdgeInsets.only(top: 10),
@@ -119,21 +107,13 @@ class _UserListState extends State<UserList> {
                   hintText:
                       'Search User Name or User role or Counter name here ...',
 
-                  hintStyle: GoogleFonts.poppins(
-                    fontSize: 14,
-                  ),
+                  hintStyle: GoogleFonts.poppins(fontSize: 14),
 
-                  prefixIcon: const Icon(
-                    Icons.search,
-                    size: 20,
-                  ),
+                  prefixIcon: const Icon(Icons.search, size: 20),
 
                   suffixIcon: searchController.text.isNotEmpty
                       ? IconButton(
-                          icon: const Icon(
-                            Icons.close,
-                            size: 20,
-                          ),
+                          icon: const Icon(Icons.close, size: 20),
                           onPressed: () {
                             searchController.clear();
 
@@ -155,9 +135,7 @@ class _UserListState extends State<UserList> {
 
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(13),
-                    borderSide: BorderSide(
-                      color: Colors.grey.shade300,
-                    ),
+                    borderSide: BorderSide(color: Colors.grey.shade300),
                   ),
 
                   focusedBorder: OutlineInputBorder(
@@ -178,9 +156,7 @@ class _UserListState extends State<UserList> {
           Expanded(
             child: Center(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(
-                  maxWidth: 700,
-                ),
+                constraints: const BoxConstraints(maxWidth: 700),
 
                 child: Container(
                   width: double.infinity,
@@ -194,121 +170,114 @@ class _UserListState extends State<UserList> {
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: Colors.grey.shade300,
-                    ),
+                    border: Border.all(color: Colors.grey.shade300),
                   ),
 
                   child: isLoading
-                      ? const Center(
-                          child: CircularProgressIndicator(),
-                        )
-
+                      ? const Center(child: CircularProgressIndicator())
                       : filteredUsers.isEmpty
-                          ? Center(
-                              child: Text(
-                                'No Users Found',
-                                style: GoogleFonts.poppins(
-                                  fontSize: 14,
-                                  color: Colors.grey,
-                                ),
+                      ? Center(
+                          child: Text(
+                            'No Users Found',
+                            style: GoogleFonts.poppins(
+                              fontSize: 14,
+                              color: Colors.grey,
+                            ),
+                          ),
+                        )
+                      : ListView.builder(
+                          itemCount: filteredUsers.length,
+
+                          itemBuilder: (context, index) {
+                            final user = filteredUsers[index];
+
+                            final userName = (user['User_Name'] ?? '')
+                                .toString();
+
+                            final isActive = user['Is_Active'] == 1;
+
+                            return Card(
+                              color: Colors.white,
+                              elevation: 1,
+
+                              margin: const EdgeInsets.symmetric(
+                                vertical: 5,
+                                horizontal: 8,
                               ),
-                            )
 
-                          : ListView.builder(
-                              itemCount: filteredUsers.length,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                                side: BorderSide(color: Colors.grey.shade200),
+                              ),
 
-                              itemBuilder: (context, index) {
-                                final user = filteredUsers[index];
+                              child: ListTile(
+                                tileColor: Colors.white,
 
-                                final userName =
-                                    (user['User_Name'] ?? '')
-                                        .toString();
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
 
-                                final isActive =
-                                    user['Is_Active'] == 1;
+                                // User Avatar
+                                leading: CircleAvatar(
+                                  backgroundColor: Colors.indigo.shade100,
 
-                                return Card(
-                                  color: Colors.white,
-                                  elevation: 1,
+                                  child: Text(
+                                    userName.trim().isNotEmpty
+                                        ? userName.trim()[0].toUpperCase()
+                                        : '?',
 
-                                  margin: const EdgeInsets.symmetric(
-                                    vertical: 5,
-                                    horizontal: 8,
-                                  ),
-
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius:
-                                        BorderRadius.circular(10),
-                                    side: BorderSide(
-                                      color: Colors.grey.shade200,
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.w600,
+                                      color: Colors.indigo.shade700,
                                     ),
                                   ),
+                                ),
 
-                                  child: ListTile(
-                                    tileColor: Colors.white,
+                                // User Name
+                                title: Text(
+                                  userName,
 
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius:
-                                          BorderRadius.circular(10),
-                                    ),
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
 
-                                    // User Avatar
-                                    leading: CircleAvatar(
-                                      backgroundColor:
-                                          Colors.indigo.shade100,
+                                // Counter and Role
+                                subtitle: Padding(
+                                  padding: const EdgeInsets.only(top: 5),
 
-                                      child: Text(
-                                        userName.trim().isNotEmpty
-                                            ? userName
-                                                .trim()[0]
-                                                .toUpperCase()
-                                            : '?',
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
 
-                                        style: GoogleFonts.poppins(
-                                          fontSize: 18,
-                                          fontWeight: FontWeight.w600,
-                                          color: Colors.indigo.shade700,
-                                        ),
-                                      ),
-                                    ),
+                                    children: [
+                                      // Counter Name
+                                      // Assigned Counter Names
+                                      // Assigned Counter Names
+                                      if (user['Counter_Names'] != null &&
+                                          user['Counter_Names']
+                                              .toString()
+                                              .isNotEmpty) ...[
+                                        Row(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            const Icon(
+                                              Icons.store_outlined,
+                                              size: 16,
+                                              color: Colors.grey,
+                                            ),
 
-                                    // User Name
-                                    title: Text(
-                                      userName,
+                                            const SizedBox(width: 6),
 
-                                      style: GoogleFonts.poppins(
-                                        fontSize: 15,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-
-                                    // Counter and Role
-                                    subtitle: Padding(
-                                      padding: const EdgeInsets.only(
-                                        top: 5,
-                                      ),
-
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-
-                                        children: [
-
-                                          // Counter Name
-                                          Row(
-                                            children: [
-                                              const Icon(
-                                                Icons.store_outlined,
-                                                size: 15,
-                                                color: Colors.grey,
-                                              ),
-
-                                              const SizedBox(width: 6),
-
-                                              Text(
-                                                (user['Counter_Name'] ?? '')
-                                                    .toString(),
+                                            Expanded(
+                                              child: Text(
+                                                user['Counter_Names']
+                                                    .toString()
+                                                    .split('|||')
+                                                    .join(', '),
 
                                                 style: GoogleFonts.poppins(
                                                   fontSize: 12,
@@ -320,109 +289,103 @@ class _UserListState extends State<UserList> {
                                                   ),
                                                 ),
                                               ),
-                                            ],
+                                            ),
+                                          ],
+                                        ),
+                                      ],
+                                      const SizedBox(height: 6),
+
+                                      // User Role
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 12,
+                                          vertical: 4,
+                                        ),
+
+                                        decoration: BoxDecoration(
+                                          color: Colors.green.shade50,
+
+                                          borderRadius: BorderRadius.circular(
+                                            20,
                                           ),
 
-                                          const SizedBox(height: 6),
-
-                                          // User Role
-                                          Container(
-                                            padding:
-                                                const EdgeInsets.symmetric(
-                                              horizontal: 12,
-                                              vertical: 4,
-                                            ),
-
-                                            decoration: BoxDecoration(
-                                              color: Colors.green.shade50,
-
-                                              borderRadius:
-                                                  BorderRadius.circular(20),
-
-                                              border: Border.all(
-                                                color: Colors.green,
-                                              ),
-                                            ),
-
-                                            child: Text(
-                                              (user['User_TypeName'] ?? '')
-                                                  .toString(),
-
-                                              style: GoogleFonts.poppins(
-                                                fontSize: 11,
-                                                color: Colors.green.shade800,
-                                                fontWeight: FontWeight.w600,
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-
-                                    // Active Status and Edit Button
-                                    trailing: Row(
-                                      mainAxisSize: MainAxisSize.min,
-
-                                      children: [
-
-                                        // Active / Inactive Icon
-                                        Tooltip(
-                                          message: isActive
-                                              ? 'Active'
-                                              : 'Inactive',
-
-                                          child: Icon(
-                                            isActive
-                                                ? Icons.check_circle
-                                                : Icons.cancel,
-
-                                            color: isActive
-                                                ? Colors.green
-                                                : Colors.red,
-
-                                            size: 22,
+                                          border: Border.all(
+                                            color: Colors.green,
                                           ),
                                         ),
 
-                                        const SizedBox(width: 10),
+                                        child: Text(
+                                          (user['User_TypeName'] ?? '')
+                                              .toString(),
 
-                                        // Edit User Button
-                                        IconButton(
-                                          tooltip: 'Edit User',
-
-                                          icon: const Icon(
-                                            Icons.edit,
-                                            color: Colors.indigo,
-                                            size: 20,
+                                          style: GoogleFonts.poppins(
+                                            fontSize: 11,
+                                            color: Colors.green.shade800,
+                                            fontWeight: FontWeight.w600,
                                           ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
 
-                                          onPressed: () async {
-                                            final result =
-                                                await Navigator.push(
+                                // Active Status and Edit Button
+                                trailing: Row(
+                                  mainAxisSize: MainAxisSize.min,
+
+                                  children: [
+                                    // Active / Inactive Icon
+                                    Tooltip(
+                                      message: isActive ? 'Active' : 'Inactive',
+
+                                      child: Icon(
+                                        isActive
+                                            ? Icons.check_circle
+                                            : Icons.cancel,
+
+                                        color: isActive
+                                            ? Colors.green
+                                            : Colors.red,
+
+                                        size: 22,
+                                      ),
+                                    ),
+
+                                    const SizedBox(width: 10),
+
+                                    // Edit User Button
+                                    IconButton(
+                                      tooltip: 'Edit User',
+
+                                      icon: const Icon(
+                                        Icons.edit,
+                                        color: Colors.indigo,
+                                        size: 20,
+                                      ),
+
+                                      onPressed: () async {
+                                        final result =
+                                            await Navigator.push(
                                               context,
-
                                               MaterialPageRoute(
-                                                builder: (context) =>
-                                                    EditUser(
+                                                builder: (context) => Edituser(
                                                   userId:
                                                       user['User_Id'] as int,
                                                 ),
                                               ),
-                                            );
-
-                                            if (!mounted) return;
-
-                                            if (result == true) {
-                                              await loadUsers();
-                                            }
-                                          },
-                                        ),
-                                      ],
+                                            ).then((updated) {
+                                              if (updated == true) {
+                                                loadUsers();
+                                              }
+                                            });
+                                      },
                                     ),
-                                  ),
-                                );
-                              },
-                            ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          },
+                        ),
                 ),
               ),
             ),

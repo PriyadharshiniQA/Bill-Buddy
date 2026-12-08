@@ -1,3 +1,5 @@
+import 'package:billbuddy/Counter/AddCounter.dart';
+import 'package:billbuddy/Counter/counter_Page.dart';
 import 'package:billbuddy/DatabaseTable/database_table.dart';
 import 'package:billbuddy/ItemMenu/item_menu_page.dart';
 import 'package:billbuddy/PaymentMode/paymentModeList.dart';
@@ -124,6 +126,33 @@ class _MasterSettingsPageState extends State<MasterSettingsPage> {
                 },
               ),
             ),
+            // Counter Settings Tile
+            if (userMode == 'Multi Users' &&
+                (userRole == 'Admin' || userRole == 'Manager')) ...[
+              const SizedBox(height: 12),
+
+              Card(
+                child: ListTile(
+                  leading: CircleAvatar(
+                    radius: 20,
+                    backgroundColor: const Color.fromARGB(255, 237, 237, 237),
+                    child: const Icon(
+                      Icons.store,
+                      color: Colors.indigo,
+                      size: 25,
+                    ),
+                  ),
+                  title: const Text('Counter Settings'),
+                  trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (context) => Counters()),
+                    );
+                  },
+                ),
+              ),
+            ],
             if (userMode == 'Multi Users' && userRole == 'Admin') ...[
               Card(
                 child: ListTile(

@@ -1,107 +1,259 @@
+
 import 'package:billbuddy/DatabaseTable/database_table.dart';
 
 class UserDatabase {
+  // =========================================================
+  // ADD USER
+  // =========================================================
+
   static Future<int> addUser({
     required String userName,
     required String email,
     required String password,
     required String confirmPassword,
-    required int counterId,
+    required int? counterId,
     required int userTypeId,
     required int isActive,
+    List<int>? selectedCounterIds,
+    List<int>? selectedBranchManagerIds,
   }) async {
     final db = await DatabaseTable.instance.database;
 
-    // Check duplicate username
-    final existingUser = await db.query(
-      'Users',
-      where: 'LOWER(User_Name) = LOWER(?)',
-      whereArgs: [userName.trim()],
-    );
+    return await db.transaction((txn) async {
+      // Check duplicate username
+      final existingUser = await txn.query(
+        'Users',
+        where: 'LOWER(User_Name) = LOWER(?)',
+        whereArgs: [userName.trim()],
+      );
 
-    if (existingUser.isNotEmpty) {
-      throw Exception('Username already exists. Please use another username.');
-    }
+      if (existingUser.isNotEmpty) {
+        throw Exception(
+          'Username already exists. Please use another username.',
+        );
+      }
 
-    // Check duplicate email
-    final existingEmail = await db.query(
-      'Users',
-      where: 'LOWER(Email_Id) = LOWER(?)',
-      whereArgs: [email.trim()],
-    );
+      // Check duplicate email
+      final existingEmail = await txn.query(
+        'Users',
+        where: 'LOWER(Email_Id) = LOWER(?)',
+        whereArgs: [email.trim()],
+      );
 
-    if (existingEmail.isNotEmpty) {
-      throw Exception('Email ID already exists. Please use another email.');
-    }
+      if (existingEmail.isNotEmpty) {
+        throw Exception(
+          'Email ID already exists. Please use another email.',
+        );
+      }
 
-    // Insert user
-    return await db.insert('Users', {
-      'User_Name': userName.trim(),
-      'Email_Id': email.trim(),
-      'PassWord': password,
-      'Confirm_Password': confirmPassword,
-      'Counter_Id': counterId,
-      'User_TypeId': userTypeId,
-      'Is_Active': isActive,
+      // Get selected role name
+      final roleResult = await txn.query(
+        'User_Type',
+        columns: ['User_TypeName'],
+        where: 'User_TypeId = ?',
+        whereArgs: [userTypeId],
+      );
+
+      if (roleResult.isEmpty) {
+        throw Exception('Invalid user role.');
+      }
+
+      final roleName = roleResult.first['User_TypeName']
+          .toString()
+          .trim()
+          .toLowerCase();
+
+      final counterIds = selectedCounterIds ?? [];
+      final branchManagerIds = selectedBranchManagerIds ?? [];
+
+      int? assignedCounterId;
+
+      // User Counter
+      if (roleName == 'user counter') {
+        if (counterId == null) {
+          throw Exception('Please select a counter.');
+        }
+
+        assignedCounterId = counterId;
+      }
+
+      // Branch Manager
+      else if (roleName == 'branch manager') {
+        if (counterIds.isEmpty) {
+          throw Exception('Please select at least one counter.');
+        }
+
+        assignedCounterId = null;
+      }
+
+      // Manager
+      else if (roleName == 'manager') {
+        if (branchManagerIds.isEmpty) {
+          throw Exception(
+            'Please select at least one Branch Manager.',
+          );
+        }
+
+        assignedCounterId = null;
+      }
+
+      // Admin
+      else {
+        assignedCounterId = null;
+      }
+
+      // Insert User
+      final userId = await txn.insert('Users', {
+        'User_Name': userName.trim(),
+        'Email_Id': email.trim(),
+        'PassWord': password,
+        'Confirm_Password': confirmPassword,
+        'Counter_Id': assignedCounterId,
+        'User_TypeId': userTypeId,
+        'Is_Active': isActive,
+      });
+
+      // Branch Manager - Counter Mapping
+      if (roleName == 'branch manager') {
+        for (final counterId in counterIds.toSet()) {
+          await txn.insert('BM_Mapping', {
+            'User_Id': userId,
+            'Counter_Id': counterId,
+          });
+        }
+      }
+
+      // Manager - Branch Manager Mapping
+      if (roleName == 'manager') {
+        for (final branchManagerId in branchManagerIds.toSet()) {
+          // Get BM_Id from BM_Mapping
+          final bmMappings = await txn.query(
+            'BM_Mapping',
+            columns: ['BM_Id'],
+            where: 'User_Id = ?',
+            whereArgs: [branchManagerId],
+          );
+
+          if (bmMappings.isEmpty) {
+            throw Exception(
+              'No counters assigned to Branch Manager: $branchManagerId',
+            );
+          }
+
+          for (final bm in bmMappings) {
+            final bmId = bm['BM_Id'] as int;
+
+            // Check whether BM is already assigned
+            final existingMapping = await txn.query(
+              'Manager_Mapping',
+              where: 'BM_Id = ?',
+              whereArgs: [bmId],
+            );
+
+            if (existingMapping.isNotEmpty) {
+              throw Exception(
+                'This Branch Manager is already assigned to another Manager.',
+              );
+            }
+
+            await txn.insert('Manager_Mapping', {
+              'User_Id': userId,
+              'BM_Id': bmId,
+            });
+          }
+        }
+      }
+
+      return userId;
     });
   }
 
-  // Get All Users
+  // =========================================================
+  // GET ALL USERS
+  // =========================================================
+
   static Future<List<Map<String, dynamic>>> getAllUsers() async {
     final db = await DatabaseTable.instance.database;
 
-    final result = await db.rawQuery('''
-    SELECT
-      U.User_Id,
-      U.User_Name,
-      U.Email_Id,
-      U.Is_Active,
-      UT.User_TypeName,
-      C.Counter_Name
-    FROM Users U
+    return await db.rawQuery('''
+      SELECT
+        U.User_Id,
+        U.User_Name,
+        U.Email_Id,
+        U.Is_Active,
+        U.User_TypeId,
+        UT.User_TypeName,
 
-    LEFT JOIN User_Type UT
-      ON U.User_TypeId = UT.User_TypeId
+        (
+          SELECT GROUP_CONCAT(C.Counter_Name, '|||')
+          FROM Counter C
+          WHERE C.Counter_Id IN (
+            SELECT BM.Counter_Id
+            FROM BM_Mapping BM
+            WHERE BM.User_Id = U.User_Id
 
-    LEFT JOIN Counter C
-      ON U.Counter_Id = C.Counter_Id
+            UNION
 
-    ORDER BY U.User_Id DESC
-  ''');
+            SELECT U.Counter_Id
+            WHERE U.Counter_Id IS NOT NULL
+          )
+        ) AS Counter_Names
 
-    return result;
+      FROM Users U
+
+      LEFT JOIN User_Type UT
+        ON U.User_TypeId = UT.User_TypeId
+
+      ORDER BY U.User_Id DESC
+    ''');
   }
 
-  // Get User Details by User ID
-  // Get User Details by User ID
-  static Future<Map<String, dynamic>?> getUserById(int userId) async {
+  // =========================================================
+  // GET USER DETAILS BY USER ID
+  // =========================================================
+
+  static Future<Map<String, dynamic>?> getUserById(
+    int userId,
+  ) async {
     final db = await DatabaseTable.instance.database;
 
-    final result = await db.rawQuery(
-      '''
-    SELECT
-      U.User_Id,
-      U.User_Name,
-      U.Email_Id,
-      U.PassWord,
-      U.Confirm_Password,
-      U.Counter_Id,
-      U.User_TypeId,
-      U.Is_Active,
-      C.Counter_Name,
-      T.User_TypeName
-    FROM Users U
+    final result = await db.rawQuery('''
+      SELECT
+        U.User_Id,
+        U.User_Name,
+        U.Email_Id,
+        U.PassWord,
+        U.Confirm_Password,
+        U.Counter_Id,
+        U.User_TypeId,
+        U.Is_Active,
+        C.Counter_Name,
+        T.User_TypeName,
 
-    LEFT JOIN Counter C
-      ON U.Counter_Id = C.Counter_Id
+        (
+          SELECT GROUP_CONCAT(BM.Counter_Id)
+          FROM BM_Mapping BM
+          WHERE BM.User_Id = U.User_Id
+        ) AS Assigned_Counter_Ids,
 
-    LEFT JOIN User_Type T
-      ON U.User_TypeId = T.User_TypeId
+        (
+          SELECT GROUP_CONCAT(C2.Counter_Name, ', ')
+          FROM BM_Mapping BM
+          INNER JOIN Counter C2
+            ON BM.Counter_Id = C2.Counter_Id
+          WHERE BM.User_Id = U.User_Id
+        ) AS Assigned_Counters
 
-    WHERE U.User_Id = ?
-  ''',
-      [userId],
-    );
+      FROM Users U
+
+      LEFT JOIN Counter C
+        ON U.Counter_Id = C.Counter_Id
+
+      LEFT JOIN User_Type T
+        ON U.User_TypeId = T.User_TypeId
+
+      WHERE U.User_Id = ?
+    ''', [userId]);
 
     if (result.isEmpty) {
       return null;
@@ -110,7 +262,10 @@ class UserDatabase {
     return result.first;
   }
 
-  // Get Active Counters
+  // =========================================================
+  // GET ACTIVE COUNTERS
+  // =========================================================
+
   static Future<List<Map<String, dynamic>>> getActiveCounters() async {
     final db = await DatabaseTable.instance.database;
 
@@ -121,39 +276,337 @@ class UserDatabase {
       orderBy: 'Counter_Name ASC',
     );
   }
-  // Update Existing User
+
+  // =========================================================
+  // GET BRANCH MANAGER ASSIGNED COUNTER IDS
+  // =========================================================
+
+  static Future<List<int>> getAssignedCounterIds(
+    int userId,
+  ) async {
+    final db = await DatabaseTable.instance.database;
+
+    final result = await db.query(
+      'BM_Mapping',
+      columns: ['Counter_Id'],
+      where: 'User_Id = ?',
+      whereArgs: [userId],
+    );
+
+    return result
+        .map((row) => row['Counter_Id'] as int)
+        .toList();
+  }
+
+  // =========================================================
+  // GET MANAGER ASSIGNED BRANCH MANAGER IDS
+  // =========================================================
+
+  static Future<List<int>> getAssignedBranchManagerIds(
+    int managerUserId,
+  ) async {
+    final db = await DatabaseTable.instance.database;
+
+    final result = await db.rawQuery('''
+      SELECT DISTINCT BM.User_Id
+      FROM Manager_Mapping MM
+
+      INNER JOIN BM_Mapping BM
+        ON MM.BM_Id = BM.BM_Id
+
+      WHERE MM.User_Id = ?
+    ''', [managerUserId]);
+
+    return result
+        .map((row) => row['User_Id'] as int)
+        .toList();
+  }
+
+  // =========================================================
+  // UPDATE USER
+  // =========================================================
 
   static Future<int> updateUser({
     required int userId,
     required String userName,
     required String email,
-    required int counterId,
+    required int? counterId,
     required int userTypeId,
     required int isActive,
+    List<int>? selectedCounterIds,
+    List<int>? selectedBranchManagerIds,
     String? password,
     String? confirmPassword,
   }) async {
     final db = await DatabaseTable.instance.database;
 
-    Map<String, dynamic> updateData = {
-      'User_Name': userName,
-      'Email_Id': email,
-      'Counter_Id': counterId,
-      'User_TypeId': userTypeId,
-      'Is_Active': isActive,
-    };
+    return await db.transaction((txn) async {
+      // Get selected role name
+      final roleResult = await txn.query(
+        'User_Type',
+        columns: ['User_TypeName'],
+        where: 'User_TypeId = ?',
+        whereArgs: [userTypeId],
+      );
 
-    // Update password only when entered
-    if (password != null && password.isNotEmpty) {
-      updateData['PassWord'] = password;
-      updateData['Confirm_Password'] = confirmPassword;
+      if (roleResult.isEmpty) {
+        throw Exception('Invalid user role.');
+      }
+
+      final roleName = roleResult.first['User_TypeName']
+          .toString()
+          .trim()
+          .toLowerCase();
+
+      final counterIds = selectedCounterIds ?? [];
+      final branchManagerIds = selectedBranchManagerIds ?? [];
+
+      int? assignedCounterId;
+
+      // User Counter
+      if (roleName == 'user counter') {
+        if (counterId == null) {
+          throw Exception('Please select a counter.');
+        }
+
+        assignedCounterId = counterId;
+      }
+
+      // Branch Manager
+      else if (roleName == 'branch manager') {
+        if (counterIds.isEmpty) {
+          throw Exception('Please select at least one counter.');
+        }
+
+        assignedCounterId = null;
+      }
+
+      // Manager
+      else if (roleName == 'manager') {
+        if (branchManagerIds.isEmpty) {
+          throw Exception(
+            'Please select at least one Branch Manager.',
+          );
+        }
+
+        assignedCounterId = null;
+      }
+
+      // Admin
+      else {
+        assignedCounterId = null;
+      }
+
+      // Update User Details
+      final updateData = <String, dynamic>{
+        'User_Name': userName.trim(),
+        'Email_Id': email.trim(),
+        'Counter_Id': assignedCounterId,
+        'User_TypeId': userTypeId,
+        'Is_Active': isActive,
+      };
+
+      // Update password only when entered
+      if (password != null && password.isNotEmpty) {
+        updateData['PassWord'] = password;
+        updateData['Confirm_Password'] = confirmPassword;
+      }
+
+      final updatedRows = await txn.update(
+        'Users',
+        updateData,
+        where: 'User_Id = ?',
+        whereArgs: [userId],
+      );
+
+      // Get existing Managers assigned to this Branch Manager
+      final previousManagerRows = await txn.rawQuery('''
+        SELECT DISTINCT MM.User_Id
+        FROM Manager_Mapping MM
+
+        INNER JOIN BM_Mapping BM
+          ON MM.BM_Id = BM.BM_Id
+
+        WHERE BM.User_Id = ?
+      ''', [userId]);
+
+      final previousManagerIds = previousManagerRows
+          .map((row) => row['User_Id'] as int)
+          .toSet();
+
+      // Delete old Manager mappings that reference this
+      // Branch Manager's BM_Mapping rows
+      await txn.delete(
+        'Manager_Mapping',
+        where: '''
+          BM_Id IN (
+            SELECT BM_Id
+            FROM BM_Mapping
+            WHERE User_Id = ?
+          )
+        ''',
+        whereArgs: [userId],
+      );
+
+      // Delete old Branch Manager Counter mappings
+      await txn.delete(
+        'BM_Mapping',
+        where: 'User_Id = ?',
+        whereArgs: [userId],
+      );
+
+      // Insert new Branch Manager Counter mappings
+      if (roleName == 'branch manager') {
+        for (final id in counterIds.toSet()) {
+          await txn.insert('BM_Mapping', {
+            'User_Id': userId,
+            'Counter_Id': id,
+          });
+        }
+
+        // Restore previous Manager assignments
+        // to the new BM_Mapping rows
+        if (previousManagerIds.isNotEmpty) {
+          final newBmMappings = await txn.query(
+            'BM_Mapping',
+            columns: ['BM_Id'],
+            where: 'User_Id = ?',
+            whereArgs: [userId],
+          );
+
+          for (final managerId in previousManagerIds) {
+            for (final bm in newBmMappings) {
+              await txn.insert('Manager_Mapping', {
+                'User_Id': managerId,
+                'BM_Id': bm['BM_Id'],
+              });
+            }
+          }
+        }
+      }
+
+      // Delete old Branch Managers assigned to this Manager
+      await txn.delete(
+        'Manager_Mapping',
+        where: 'User_Id = ?',
+        whereArgs: [userId],
+      );
+
+      // Insert new Manager - Branch Manager mappings
+      if (roleName == 'manager') {
+        for (final branchManagerId in branchManagerIds.toSet()) {
+          final bmMappings = await txn.query(
+            'BM_Mapping',
+            columns: ['BM_Id'],
+            where: 'User_Id = ?',
+            whereArgs: [branchManagerId],
+          );
+
+          if (bmMappings.isEmpty) {
+            throw Exception(
+              'No counters assigned to Branch Manager: $branchManagerId',
+            );
+          }
+
+          for (final bm in bmMappings) {
+            await txn.insert('Manager_Mapping', {
+              'User_Id': userId,
+              'BM_Id': bm['BM_Id'],
+            });
+          }
+        }
+      }
+
+      return updatedRows;
+    });
+  }
+
+  // =========================================================
+  // GET ALL ACTIVE BRANCH MANAGERS
+  // =========================================================
+
+  static Future<List<Map<String, dynamic>>> getBranchManagers() async {
+    final db = await DatabaseTable.instance.database;
+
+    return await db.rawQuery('''
+      SELECT
+        U.User_Id,
+        U.User_Name,
+        U.Email_Id
+
+      FROM Users U
+
+      INNER JOIN User_Type UT
+        ON U.User_TypeId = UT.User_TypeId
+
+      WHERE LOWER(UT.User_TypeName) = ?
+        AND U.Is_Active = 1
+
+      ORDER BY U.User_Name ASC
+    ''', ['branch manager']);
+  }
+
+  // =========================================================
+  // GET ALREADY ASSIGNED COUNTERS
+  // =========================================================
+
+  static Future<List<Map<String, dynamic>>> getAlreadyAssignedCounters(
+    List<int> counterIds, {
+    int? excludeUserId,
+  }) async {
+    final db = await DatabaseTable.instance.database;
+
+    if (counterIds.isEmpty) {
+      return [];
     }
 
-    return await db.update(
-      'Users',
-      updateData,
-      where: 'User_Id = ?',
-      whereArgs: [userId],
-    );
+    final placeholders =
+        List.filled(counterIds.length, '?').join(',');
+
+    return await db.rawQuery('''
+      SELECT
+        C.Counter_Id,
+        C.Counter_Name,
+        U.User_Name
+
+      FROM BM_Mapping BM
+
+      INNER JOIN Counter C
+        ON C.Counter_Id = BM.Counter_Id
+
+      INNER JOIN Users U
+        ON U.User_Id = BM.User_Id
+
+      WHERE BM.Counter_Id IN ($placeholders)
+        AND U.Is_Active = 1
+        AND (? IS NULL OR U.User_Id != ?)
+    ''', [
+      ...counterIds,
+      excludeUserId,
+      excludeUserId,
+    ]);
   }
+  // Check whether Branch Managers are already assigned
+static Future<List<Map<String, dynamic>>> getAlreadyAssignedBranchManagers(
+  List<int> branchManagerIds,
+) async {
+  final db = await DatabaseTable.instance.database;
+
+  if (branchManagerIds.isEmpty) return [];
+
+  final placeholders =
+      List.filled(branchManagerIds.length, '?').join(',');
+
+  return await db.rawQuery('''
+    SELECT DISTINCT
+      BM_User.User_Id,
+      BM_User.User_Name
+    FROM BM_Mapping BM
+    INNER JOIN Manager_Mapping MM
+      ON BM.BM_Id = MM.BM_Id
+    INNER JOIN Users BM_User
+      ON BM.User_Id = BM_User.User_Id
+    WHERE BM.User_Id IN ($placeholders)
+  ''', branchManagerIds);
+}
 }
