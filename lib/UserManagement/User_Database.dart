@@ -16,6 +16,7 @@ class UserDatabase {
     required int isActive,
     List<int>? selectedCounterIds,
     List<int>? selectedBranchManagerIds,
+    
   }) async {
     final db = await DatabaseTable.instance.database;
 
@@ -337,6 +338,7 @@ class UserDatabase {
     List<int>? selectedBranchManagerIds,
     String? password,
     String? confirmPassword,
+
   }) async {
     final db = await DatabaseTable.instance.database;
 
@@ -588,14 +590,24 @@ class UserDatabase {
   }
   // Check whether Branch Managers are already assigned
 static Future<List<Map<String, dynamic>>> getAlreadyAssignedBranchManagers(
-  List<int> branchManagerIds,
-) async {
+  List<int> branchManagerIds, {
+  int? excludeManagerUserId,
+}) async {
   final db = await DatabaseTable.instance.database;
 
   if (branchManagerIds.isEmpty) return [];
 
   final placeholders =
       List.filled(branchManagerIds.length, '?').join(',');
+
+  final args = <dynamic>[...branchManagerIds];
+
+  String excludeCondition = '';
+
+  if (excludeManagerUserId != null) {
+    excludeCondition = 'AND MM.User_Id != ?';
+    args.add(excludeManagerUserId);
+  }
 
   return await db.rawQuery('''
     SELECT DISTINCT
@@ -607,6 +619,7 @@ static Future<List<Map<String, dynamic>>> getAlreadyAssignedBranchManagers(
     INNER JOIN Users BM_User
       ON BM.User_Id = BM_User.User_Id
     WHERE BM.User_Id IN ($placeholders)
-  ''', branchManagerIds);
+      $excludeCondition
+  ''', args);
 }
 }
