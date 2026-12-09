@@ -1,412 +1,338 @@
-import 'dart:io';
-
-import 'package:flutter/foundation.dart';
-import 'package:path/path.dart';
-import 'package:sqflite/sqflite.dart' as mobile;
-import 'package:sqflite_common_ffi/sqflite_ffi.dart' as ffi;
-
-class DatabaseTable {
-  /*Singleton object - means create one object from the entitre class using internal constructor . 
-  beginning with _ means private to that library._internal() is a private constructor.*/
-  static final DatabaseTable instance = DatabaseTable._internal();
-  DatabaseTable._internal();
-
-  /*? → Initially nullable. _database → Private variable.*/
-  static mobile.Database? _database;
-  // Network database folder path for multi user
-  static String? networkDatabasePath;
-
-  Future<void> setNetworkDatabasePath(String? path) async {
-    if (_database != null) {
-      await _database!.close();
-      _database = null;
-    }
-
-    networkDatabasePath = (path == null || path.trim().isEmpty)
-        ? null
-        : path.trim();
-  }
-
-  /*Database access . If the Database is already have , it can be reusable or can be initialize.
-  Check already have database, 'yes' means returning the existing database or move next step.
-  */
-
-  Future<mobile.Database> get database async {
-    if (_database != null) {
-      debugPrint('Loading Existing Database');
-      return _database!;
-    }
-
-    _database = await _initDatabase();
-
-    return _database!;
-  }
-
-  Future<mobile.Database> _initDatabase() async {
-    if (defaultTargetPlatform == TargetPlatform.windows) {
-      ffi.sqfliteFfiInit();
-      ffi.databaseFactory = ffi.databaseFactoryFfi;
-
-      late String dbPath;
-
-      // MULTI USER
-      if (networkDatabasePath != null) {
-        final dbFolder = Directory(networkDatabasePath!);
-
-        if (!await dbFolder.exists()) {
-          throw Exception('Network folder is not accessible');
-        }
-
-        dbPath = join(dbFolder.path, 'billbox.db');
-
-        debugPrint('Multi User DB: $dbPath');
-      }
-      // SINGLE USER
-      else {
-        final dbFolder = Directory(r'dataNew\database');
-
-        if (!await dbFolder.exists()) {
-          await dbFolder.create(recursive: true);
-        }
-
-        dbPath = join(dbFolder.path, 'billbox.db');
-
-        debugPrint('Single User DB: $dbPath');
-      }
-
-      return await ffi.databaseFactory.openDatabase(
-        dbPath,
-        options: mobile.OpenDatabaseOptions(
-          version: 1,
-          onConfigure: (db) async {
-            await db.execute('PRAGMA foreign_keys = ON');
-          },
-          onCreate: _createTables,
-        ),
-      );
-    }
-    // ANDROID
-    else {
-      final dbFolder = await mobile.getDatabasesPath();
-
-      final dbPath = join(dbFolder, 'billbox.db');
-
-      debugPrint('Mobile DB: $dbPath');
-
-      return await mobile.openDatabase(
-        dbPath,
-        version: 1,
-        onConfigure: (db) async {
-          await db.execute('PRAGMA foreign_keys = ON');
-        },
-        onCreate: _createTables,
-      );
-    }
-  }
-
-  //create all tables
-  Future<void> _createTables(mobile.Database db, int version) async {
-    // 1. Items Menu Table
-    await db.execute('''
-      CREATE TABLE Items_Menu (
-
-        Item_Menu_Id INTEGER PRIMARY KEY AUTOINCREMENT,
-
-        Item_Name TEXT NOT NULL unique,
-
-        Price NUMERIC NOT NULL,
-
-        GST_Perc NUMERIC(4,2)Null,
-
-        Is_Active Integer NOT NULL default 1
-        
-
-      )
-    ''');
-
-    // 2. Mode of Bill Table
-    await db.execute('''
-      CREATE TABLE Mode_of_Bill (
-
-        Bill_Mode_Id INTEGER PRIMARY KEY AUTOINCREMENT,
-
-        Bill_Mode_Name TEXT NOT NULL unique,
-
-        Bill_Prefix TEXT NOT NULL,
-        Is_Active Integer not null default 1
-
-      )
-    ''');
-
-    //User Type
-
-    await db.execute('''Create Table User_Type(
-    User_TypeId integer Primary Key AutoIncrement,
-    User_TypeName Text ,
-    Is_Active integer not null default 1
-    
-    )''');
-
-    //Counter
-    await db.execute('''Create Table Counter(
-    Counter_Id integer Primary Key AutoIncrement,
-    Counter_Name Text Unique Not null,
-    Is_Active integer not null default 1
-    
-    )''');
-
-
-
-    //User Table
-    await db.execute('''Create Table Users(
-      User_Id integer Primary Key AutoIncrement,
-      User_Name Text Unique not null,
-      Email_Id Text Unique not null,
-      PassWord Text  not null,
-      Confirm_Password Text not null,
-      Counter_Id integer null,
-      Is_Active integer not null default 1,
-      User_TypeId integer null,
-      Foreign key (Counter_Id)
-      References Counter (Counter_Id),
-      Foreign key (User_TypeId)
-      references User_Type (User_TypeId)
-      
-      )''');
-
-      // Branch Manager Mapping Table
-    await db.execute('''Create Table BM_Mapping(
-    BM_Id integer Primary Key AutoIncrement,
-    User_Id integer not null,
-     Counter_Id integer not null Unique,
-     Foreign Key (User_Id)
-     references Users (User_Id),
-
-     Foreign key (Counter_Id)
-     references Counter(Counter_Id)
-     
-     )''');
-
-     //Manager Mapping Table
-     await db.execute('''Create Table Manager_Mapping(
-     MM_Id integer Primary key AutoIncrement,
-     User_Id integer not null,
-     BM_Id integer not null,
-
-     Foreign key (User_Id)
-     references Users (User_Id),
-
-     Foreign Key (BM_Id)
-     references BM_Mapping (BM_Id)
-     
-     )''');
-
-    // 3. Bill Header Table
-    await db.execute('''
-      CREATE TABLE Bill_Header (
-
-        Bill_Id INTEGER PRIMARY KEY AUTOINCREMENT,
-
-        Bill_No TEXT NOT NULL UNIQUE,
-
-        Customer_Name TEXT null,
-
-        Contact_No TEXT null,
-
-        Total_Amount NUMERIC(10,2) NOT NULL,
-
-        Bill_Date TEXT  NOT NULL,
-
-        Bill_Mode_Id INTEGER NOT NULL,
-        Counter_Id integer not null,
-
-        FOREIGN KEY (Bill_Mode_Id)
-        REFERENCES Mode_of_Bill(Bill_Mode_Id),
-
-        Foreign key (Counter_Id)
-        references Counter(Counter_Id)
-
-      )
-    ''');
-
-    // 4. Bill Details Table
-    await db.execute('''
-      CREATE TABLE Bill_Details (
-
-        Bill_Detail_Id INTEGER PRIMARY KEY AUTOINCREMENT,
-
-        Bill_Id INTEGER NOT NULL,
-
-        Item_Menu_Id INTEGER NOT NULL,
-
-        Quantity INTEGER NOT NULL,
-
-        Price NUMERIC(10,2) NOT NULL,
-
-        GST_Perc NUMERIC(4,2)null,
-
-        Tax_Amount NUMERIC(10,2) null,
-
-        Line_Total NUMERIC(10,2) NOT NULL,
-
-        FOREIGN KEY (Bill_Id)
-        REFERENCES Bill_Header(Bill_Id),
-
-        FOREIGN KEY (Item_Menu_Id)       
-         REFERENCES Items_Menu(Item_Menu_Id)
-
-      )
-    ''');
-    // Insert default User Roles
-    await insertDefaultUserRoles(db);
-  }
-
-  //Insert Default User Roles
-  Future<void> insertDefaultUserRoles(mobile.Database db) async {
-    final defaultRoles = ['Admin', 'Manager', 'Branch Manager', 'User Counter'];
-    for (final role in defaultRoles) {
-      final existingRole = await db.query(
-        'User_Type',
-        where: 'User_TypeName=?',
-        whereArgs: [role],
-      );
-      if (existingRole.isEmpty) {
-        await db.insert('User_Type', {'User_TypeName': role, 'Is_Active': 1});
-      }
-    }
-  }
-
-  // Get Active User Roles
-  Future<List<Map<String, dynamic>>> getUserRoles() async {
-    final db = await database;
-
-    final result = await db.query(
-      'User_Type',
-      where: 'Is_Active = ?',
-      whereArgs: [1],
-      orderBy: 'User_TypeId ASC',
+import 'package:billbuddy/DatabaseTable/database_table.dart';
+import 'package:billbuddy/Reports/BillDetailPage.dart';
+import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
+
+class SalesReportList extends StatefulWidget {
+  final DateTime fromDate;
+  final DateTime toDate;
+  final String selectedPaymentMode;
+  final int userId;
+
+  const SalesReportList({
+    super.key,
+    required this.fromDate,
+    required this.toDate,
+    required this.selectedPaymentMode,
+    required this.userId,
+  });
+
+  @override
+  State<SalesReportList> createState() => _SalesReportListState();
+}
+
+class _SalesReportListState extends State<SalesReportList> {
+  // Bill Header List
+  List<Map<String, dynamic>> billHeaderList = [];
+
+  bool isLoading = false;
+
+  double totalSalesAmount = 0;
+
+  @override
+  void initState() {
+    super.initState();
+
+    // Initially Current Date Report Load
+    getSalesReport(
+      fromDate: DateTime.now(),
+      toDate: DateTime.now(),
+      paymentMode: 'All',
     );
-
-    return result;
   }
 
-  // //Insert Default Admin Role
-  // await db.insert('User_Type', {
-  //   'User_TypeId': 1,
-  //   'User_TypeName': 'Admin',
-  //   'Is_Active': 1,
-  // }, conflictAlgorithm: mobile.ConflictAlgorithm.ignore);
+  // Get Sales Report
+  Future<void> getSalesReport({
+    required DateTime fromDate,
+    required DateTime toDate,
+    required String paymentMode,
+  }) async {
+    setState(() {
+      isLoading = true;
+    });
 
-  // Get all Items_Menu records
-  Future<List<Map<String, dynamic>>> getItemsMenu() async {
-    final db = await database;
+    try {
+      final userTypeId = await DatabaseTable.instance.getUserTypeId(
+        widget.userId,
+      );
 
-    final records = await db.query('Items_Menu');
+      int? counterId;
 
-    return records;
-  }
+      if (userTypeId == 3 || userTypeId == 4) {
+        counterId = await DatabaseTable.instance.getUserCounterId(
+          widget.userId,
+        );
 
-  // Get Logged-in User Counter Name
-  Future<String?> getUserCounterName(int userId) async {
-    final db = await database;
+        if (counterId == null) {
+          throw Exception('User counter not found');
+        }
+      }
 
-    final result = await db.rawQuery(
-      '''
-    SELECT C.Counter_Name
-    FROM Users U
-    INNER JOIN Counter C
-    ON U.Counter_Id = C.Counter_Id
-    WHERE U.User_Id = ?
-    AND U.Is_Active = 1
-    AND C.Is_Active = 1
+      if (userTypeId == null || ![1, 2, 3, 4].contains(userTypeId)) {
+        throw Exception('Invalid user type');
+      }
+      final db = await DatabaseTable.instance.database;
+
+      // Start Date
+      DateTime startDate = DateTime(
+        fromDate.year,
+        fromDate.month,
+        fromDate.day,
+      );
+
+      // End Date
+      DateTime endDate = DateTime(
+        toDate.year,
+        toDate.month,
+        toDate.day,
+      ).add(const Duration(days: 1));
+
+      // SQL Query
+      final result = await db.rawQuery(
+        '''
+  SELECT
+    B.Bill_Id,
+    B.Bill_No,
+    B.Total_Amount,
+    B.Bill_Date,
+    B.Bill_Mode_Id,
+    M.Bill_Mode_Name,
+    M.Bill_Prefix
+  FROM Bill_Header B
+  INNER JOIN Mode_of_Bill M
+    ON B.Bill_Mode_Id = M.Bill_Mode_Id
+  WHERE B.Bill_Date >= ?
+    AND B.Bill_Date < ?
+   ${(userTypeId == 3 || userTypeId == 4) ? 'AND B.Counter_Id = ?' : ''}
+    ${paymentMode == 'All' ? '' : 'AND M.Bill_Mode_Name = ?'}
+  ORDER BY B.Bill_Date DESC
   ''',
-      [userId],
-    );
+        [
+          startDate.toIso8601String(),
+          endDate.toIso8601String(),
+          if (userTypeId == 3 || userTypeId == 4) counterId,
+          if (paymentMode != 'All') paymentMode,
+        ],
+      );
 
-    if (result.isNotEmpty) {
-      return result.first['Counter_Name'].toString();
+      if (!mounted) return;
+
+      // Calculate Total Amount
+      double amount = 0;
+
+      for (var bill in result) {
+        amount += double.parse(bill['Total_Amount'].toString());
+      }
+
+      setState(() {
+        billHeaderList = result;
+        totalSalesAmount = amount;
+      });
+    } catch (e) {
+      debugPrint('Sales Report Error: $e');
+
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Sales Report Error: $e')));
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          isLoading = false;
+        });
+      }
     }
-
-    return null;
   }
 
-  /*Get Today's Total Bills and Total Amount.COALESCE() - Purpose of coalesce , the sum result is having null means it stores 0
-   . rawQuery is used to select the data*/
+  // Sales Report List UI
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: Column(
+        children: [
+          // Search Button
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
 
-  Future<Map<String, dynamic>> getTodayDashboardSummary({
-    int? counterId,
-  }) async {
-    final db = await database;
+            child: SizedBox(
+              width: double.infinity,
+              height: 48,
 
-    final result = await db.rawQuery('''
-    SELECT
-      COUNT(Bill_Id) AS TotalBills,
-      COALESCE(SUM(Total_Amount), 0) AS TotalAmount
-    FROM Bill_Header
-    WHERE date(Bill_Date) = date('now', 'localtime')
-    ${counterId == null ? '' : 'AND Counter_Id = ?'}
-    ''', counterId == null ? [] : [counterId]);
+              child: ElevatedButton.icon(
+                onPressed: isLoading
+                    ? null
+                    : () {
+                        getSalesReport(
+                          fromDate: widget.fromDate,
+                          toDate: widget.toDate,
+                          paymentMode: widget.selectedPaymentMode,
+                        );
+                      },
 
-    return result.first;
-  }
-  //Get Payment Summary
+                icon: const Icon(Icons.search),
 
-  Future<List<Map<String, dynamic>>> getTodayPaymentSummary({
-    int? counterId,
-  }) async {
-    final db = await database;
+                label: Text(
+                  'Search',
+                  style: GoogleFonts.poppins(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
 
-    final result = await db.rawQuery('''
-    SELECT
-      M.Bill_Mode_Name AS PaymentMode,
-      COUNT(H.Bill_Id) AS BillCount,
-      COALESCE(SUM(H.Total_Amount), 0) AS TotalAmount
-    FROM Bill_Header H
-    INNER JOIN Mode_of_Bill M
-      ON H.Bill_Mode_Id = M.Bill_Mode_Id
-    WHERE date(H.Bill_Date) = date('now', 'localtime')
-    ${counterId == null ? '' : 'AND H.Counter_Id = ?'}
-    GROUP BY M.Bill_Mode_Id, M.Bill_Mode_Name
-    ''', counterId == null ? [] : [counterId]);
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.indigo,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(17),
+                  ),
+                ),
+              ),
+            ),
+          ),
 
-    return result;
-  }
+          const SizedBox(height: 10),
 
-  //Get User Counter ID
-  Future<int?> getUserCounterId(int userId) async {
-    final db = await database;
+          // Loading
+          if (isLoading)
+            const Expanded(child: Center(child: CircularProgressIndicator()))
+          // No Bills
+          else if (billHeaderList.isEmpty)
+            const Expanded(child: Center(child: Text('No Bills Found')))
+          // Bill List
+          else
+            Expanded(
+              child: ListView.builder(
+                itemCount: billHeaderList.length,
 
-    final result = await db.rawQuery(
-      '''
-    SELECT Counter_Id
-    FROM Users
-    WHERE User_Id = ?
-    AND Is_Active = 1
-    ''',
-      [userId],
+                itemBuilder: (context, index) {
+                  final bill = billHeaderList[index];
+
+                  final billNo = '${bill['Bill_Prefix']}${bill['Bill_Id']}';
+
+                  final billDate = DateTime.parse(bill['Bill_Date'].toString());
+
+                  final totalAmount = double.parse(
+                    bill['Total_Amount'].toString(),
+                  );
+
+                  return Card(
+                    margin: const EdgeInsets.only(bottom: 10),
+
+                    child: ListTile(
+                      // Bill Number and Amount
+                      title: Row(
+                        children: [
+                          Expanded(
+                            child: InkWell(
+                              onTap: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (context) => BillDetailPage(
+                                      billId: int.parse(
+                                        bill['Bill_Id'].toString(),
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              },
+
+                              child: Text(
+                                billNo,
+                                style: GoogleFonts.poppins(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.indigo,
+                                ),
+                              ),
+                            ),
+                          ),
+
+                          Text(
+                            '₹${totalAmount.toStringAsFixed(2)}',
+                            style: GoogleFonts.poppins(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.indigo.shade700,
+                            ),
+                          ),
+                        ],
+                      ),
+
+                      // Date and Payment Mode
+                      subtitle: Padding(
+                        padding: const EdgeInsets.only(top: 5),
+
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+
+                          children: [
+                            Row(
+                              children: [
+                                const Icon(Icons.calendar_month, size: 15),
+
+                                const SizedBox(width: 10),
+
+                                Text(
+                                  '${billDate.day}-${billDate.month}-${billDate.year}',
+                                  style: const TextStyle(fontSize: 13),
+                                ),
+                              ],
+                            ),
+
+                            const SizedBox(height: 3),
+
+                            Text(
+                              bill['Bill_Mode_Name'].toString(),
+                              style: const TextStyle(fontSize: 13),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+
+          // Bottom Total Amount
+          Container(
+            width: double.infinity,
+
+            padding: const EdgeInsets.all(15),
+
+            decoration: BoxDecoration(
+              color: Colors.indigo.shade50,
+              borderRadius: BorderRadius.circular(10),
+            ),
+
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+
+              children: [
+                Text(
+                  'Total Sales Amount',
+                  style: GoogleFonts.poppins(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+
+                Text(
+                  '₹${totalSalesAmount.toStringAsFixed(2)}',
+                  style: GoogleFonts.poppins(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.green.shade700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 5),
+        ],
+      ),
     );
-
-    if (result.isNotEmpty) {
-      return result.first['Counter_Id'] as int?;
-    }
-
-    return null;
-  }
-
-  Future<int?> getUserTypeId(int userId) async {
-    final db = await database;
-
-    final result = await db.query(
-      'Users',
-      columns: ['User_TypeId'],
-      where: 'User_Id = ? AND Is_Active = ?',
-      whereArgs: [userId, 1],
-    );
-
-    if (result.isNotEmpty) {
-      return result.first['User_TypeId'] as int?;
-    }
-
-    return null;
   }
 }

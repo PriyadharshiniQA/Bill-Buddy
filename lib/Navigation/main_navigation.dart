@@ -5,7 +5,6 @@ import 'package:billbuddy/Navigation/bottom_navigation.dart';
 import 'package:billbuddy/Navigation/logout.dart';
 import 'package:billbuddy/NewBill/new_BillPage.dart';
 import 'package:billbuddy/Reports/reports.dart';
-import 'package:billbuddy/RoleBasedPermissions/User_Permissions.dart';
 import 'package:flutter/material.dart';
 
 class MainNavigationPage extends StatefulWidget {
@@ -31,10 +30,16 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
   int? userTypeId;
 
 bool get canAccessMasterSettings {
-  return userTypeId == 1 ||  // Admin
-      userTypeId == 2 ||    // Manager
-      userTypeId == 3;      // Branch Manager
+  return userTypeId == 1 ||
+      userTypeId == 2 ||
+      userTypeId == 3;
 }
+
+// New Bill Permission
+bool get canCreateBill {
+  return userTypeId != 1 && userTypeId != 2;
+}
+
 
   @override
   void initState() {
@@ -143,10 +148,12 @@ bool get canAccessMasterSettings {
       bottomNavigationBar: BottomNavigation(
         selectedIndex: selectedIndex,
         showMasterSettings: canAccessMasterSettings,
+        showNewBill: canCreateBill,
         onItemTapped: (index) {
           if (index == 3 && !canAccessMasterSettings) {
             return;
           }
+          
 
           setState(() {
             selectedIndex = index;
@@ -156,43 +163,47 @@ bool get canAccessMasterSettings {
     );
   }
 
-  Widget _getCurrentPage() {
-    switch (selectedIndex) {
-      case 0:
-        return HomePage(key: UniqueKey(),
-        userId: widget.userId,);
+ Widget _getCurrentPage() {
+  int index = 0;
 
-      case 1:
-        return NewBillpage(
-          key: UniqueKey(),
-          userId: widget.userId,
-          
-        );
-
-     case 2:
-  return reportsPage(
-    key: UniqueKey(),
-    userId: widget.userId,
-  );
-
- case 3:
-  if (canAccessMasterSettings) {
-    return MasterSettingsPage(
+  if (selectedIndex == 0) {
+    return HomePage(
       key: UniqueKey(),
       userId: widget.userId,
     );
   }
 
-  return HomePage(
-    key: UniqueKey(),
-    userId: widget.userId,
-  );
+  if (canCreateBill) {
+    index++;
 
-default:
-  return HomePage(
-    key: UniqueKey(),
-    userId: widget.userId,
-  );
+    if (selectedIndex == index) {
+      return NewBillpage(
+        key: UniqueKey(),
+        userId: widget.userId,
+      );
     }
   }
+
+  index++;
+
+  if (selectedIndex == index) {
+    return reportsPage(
+      key: UniqueKey(),
+      userId: widget.userId,
+    );
+  }
+
+  if (canAccessMasterSettings) {
+    index++;
+
+    if (selectedIndex == index) {
+      return MasterSettingsPage(
+        key: UniqueKey(),
+        userId: widget.userId,
+      );
+    }
+  }
+
+  return HomePage(userId: widget.userId);
+}
 }

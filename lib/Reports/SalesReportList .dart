@@ -1,4 +1,6 @@
+
 import 'package:billbuddy/DatabaseTable/database_table.dart';
+import 'package:billbuddy/UserManagement/User_Database.dart';
 import 'package:billbuddy/Reports/BillDetailPage.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -22,7 +24,6 @@ class SalesReportList extends StatefulWidget {
 }
 
 class _SalesReportListState extends State<SalesReportList> {
-  // Bill Header List
   List<Map<String, dynamic>> billHeaderList = [];
 
   bool isLoading = false;
@@ -33,7 +34,6 @@ class _SalesReportListState extends State<SalesReportList> {
   void initState() {
     super.initState();
 
-    // Initially Current Date Report Load
     getSalesReport(
       fromDate: DateTime.now(),
       toDate: DateTime.now(),
@@ -41,7 +41,10 @@ class _SalesReportListState extends State<SalesReportList> {
     );
   }
 
-  // Get Sales Report
+  // =========================================================
+  // GET SALES REPORT - ROLE BASED COUNTER FILTER
+  // =========================================================
+
   Future<void> getSalesReport({
     required DateTime fromDate,
     required DateTime toDate,
@@ -52,76 +55,112 @@ class _SalesReportListState extends State<SalesReportList> {
     });
 
     try {
-      final userTypeId = await DatabaseTable.instance.getUserTypeId(
-        widget.userId,
-      );
+      // Get Logged-in User Role
+      final userTypeId =
+          await DatabaseTable.instance.getUserTypeId(widget.userId);
 
-      int? counterId;
-
-      if (userTypeId == 3 || userTypeId == 4) {
-        counterId = await DatabaseTable.instance.getUserCounterId(
-          widget.userId,
-        );
-
-        if (counterId == null) {
-          throw Exception('User counter not found');
-        }
-      }
-
-      if (userTypeId == null || ![1, 2, 3, 4].contains(userTypeId)) {
+      if (userTypeId == null ||
+          ![1, 2, 3, 4].contains(userTypeId)) {
         throw Exception('Invalid user type');
       }
+
       final db = await DatabaseTable.instance.database;
 
+      // Get Accessible Counter IDs
+      List<int> counterIds = [];
+
+      if (userTypeId != 1) {
+        counterIds = await UserDatabase.getSalesReportCounterIds(
+          widget.userId,
+          userTypeId,
+        );
+      }
+
       // Start Date
-      DateTime startDate = DateTime(
+      final startDate = DateTime(
         fromDate.year,
         fromDate.month,
         fromDate.day,
       );
 
       // End Date
-      DateTime endDate = DateTime(
+      final endDate = DateTime(
         toDate.year,
         toDate.month,
         toDate.day,
       ).add(const Duration(days: 1));
 
+      // Counter Filter
+      String counterCondition = '';
+
+      final List<dynamic> queryArgs = [
+        startDate.toIso8601String(),
+        endDate.toIso8601String(),
+      ];
+
+      if (userTypeId != 1) {
+        if (counterIds.isEmpty) {
+          // No assigned counters - show no bills
+          counterCondition = 'AND 1 = 0';
+        } else {
+          final uniqueCounterIds = counterIds.toSet().toList();
+
+          final placeholders =
+              List.filled(uniqueCounterIds.length, '?').join(',');
+
+          counterCondition = 'AND B.Counter_Id IN ($placeholders)';
+
+          queryArgs.addAll(uniqueCounterIds);
+        }
+      }
+
+      // Payment Mode Filter
+      String paymentCondition = '';
+
+      if (paymentMode != 'All') {
+        paymentCondition = 'AND M.Bill_Mode_Name = ?';
+        queryArgs.add(paymentMode);
+      }
+
       // SQL Query
       final result = await db.rawQuery(
         '''
-  SELECT
-    B.Bill_Id,
-    B.Bill_No,
-    B.Total_Amount,
-    B.Bill_Date,
-    B.Bill_Mode_Id,
-    M.Bill_Mode_Name,
-    M.Bill_Prefix
-  FROM Bill_Header B
-  INNER JOIN Mode_of_Bill M
-    ON B.Bill_Mode_Id = M.Bill_Mode_Id
-  WHERE B.Bill_Date >= ?
-    AND B.Bill_Date < ?
-   ${(userTypeId == 3 || userTypeId == 4) ? 'AND B.Counter_Id = ?' : ''}
-    ${paymentMode == 'All' ? '' : 'AND M.Bill_Mode_Name = ?'}
-  ORDER BY B.Bill_Date DESC
-  ''',
-        [
-          startDate.toIso8601String(),
-          endDate.toIso8601String(),
-          if (userTypeId == 3 || userTypeId == 4) counterId,
-          if (paymentMode != 'All') paymentMode,
-        ],
+        SELECT
+          B.Bill_Id,
+          B.Bill_No,
+          B.Total_Amount,
+          B.Bill_Date,
+          B.Bill_Mode_Id,
+          M.Bill_Mode_Name,
+          M.Bill_Prefix
+
+        FROM Bill_Header B
+
+        INNER JOIN Mode_of_Bill M
+          ON B.Bill_Mode_Id = M.Bill_Mode_Id
+
+        WHERE B.Bill_Date >= ?
+          AND B.Bill_Date < ?
+
+          $counterCondition
+
+          $paymentCondition
+
+        ORDER BY B.Bill_Date DESC
+        ''',
+        queryArgs,
       );
 
       if (!mounted) return;
 
-      // Calculate Total Amount
+      // Calculate Total Sales Amount
       double amount = 0;
 
-      for (var bill in result) {
-        amount += double.parse(bill['Total_Amount'].toString());
+      for (final bill in result) {
+        amount += double.tryParse(
+              bill['Total_Amount'].toString(),
+            ) ??
+            0;
       }
 
       setState(() {
@@ -132,8 +171,11 @@ class _SalesReportListState extends State<SalesReportList> {
       debugPrint('Sales Report Error: $e');
 
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Sales Report Error: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Sales Report Error: $e'),
+          ),
+        );
       }
     } finally {
       if (mounted) {
@@ -144,7 +186,10 @@ class _SalesReportListState extends State<SalesReportList> {
     }
   }
 
-  // Sales Report List UI
+  // =========================================================
+  // SALES REPORT LIST UI
+  // =========================================================
+
   @override
   Widget build(BuildContext context) {
     return Expanded(
@@ -153,11 +198,9 @@ class _SalesReportListState extends State<SalesReportList> {
           // Search Button
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 10),
-
             child: SizedBox(
               width: double.infinity,
               height: 48,
-
               child: ElevatedButton.icon(
                 onPressed: isLoading
                     ? null
@@ -168,9 +211,7 @@ class _SalesReportListState extends State<SalesReportList> {
                           paymentMode: widget.selectedPaymentMode,
                         );
                       },
-
                 icon: const Icon(Icons.search),
-
                 label: Text(
                   'Search',
                   style: GoogleFonts.poppins(
@@ -178,7 +219,6 @@ class _SalesReportListState extends State<SalesReportList> {
                     fontWeight: FontWeight.bold,
                   ),
                 ),
-
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Colors.indigo,
                   foregroundColor: Colors.white,
@@ -194,30 +234,42 @@ class _SalesReportListState extends State<SalesReportList> {
 
           // Loading
           if (isLoading)
-            const Expanded(child: Center(child: CircularProgressIndicator()))
+            const Expanded(
+              child: Center(
+                child: CircularProgressIndicator(),
+              ),
+            )
+
           // No Bills
           else if (billHeaderList.isEmpty)
-            const Expanded(child: Center(child: Text('No Bills Found')))
+            const Expanded(
+              child: Center(
+                child: Text('No Bills Found'),
+              ),
+            )
+
           // Bill List
           else
             Expanded(
               child: ListView.builder(
                 itemCount: billHeaderList.length,
-
                 itemBuilder: (context, index) {
                   final bill = billHeaderList[index];
 
-                  final billNo = '${bill['Bill_Prefix']}${bill['Bill_Id']}';
+                  final billNo =
+                      '${bill['Bill_Prefix']}${bill['Bill_Id']}';
 
-                  final billDate = DateTime.parse(bill['Bill_Date'].toString());
-
-                  final totalAmount = double.parse(
-                    bill['Total_Amount'].toString(),
+                  final billDate = DateTime.parse(
+                    bill['Bill_Date'].toString(),
                   );
+
+                  final totalAmount = double.tryParse(
+                        bill['Total_Amount'].toString(),
+                      ) ??
+                      0;
 
                   return Card(
                     margin: const EdgeInsets.only(bottom: 10),
-
                     child: ListTile(
                       // Bill Number and Amount
                       title: Row(
@@ -228,7 +280,8 @@ class _SalesReportListState extends State<SalesReportList> {
                                 Navigator.push(
                                   context,
                                   MaterialPageRoute(
-                                    builder: (context) => BillDetailPage(
+                                    builder: (context) =>
+                                        BillDetailPage(
                                       billId: int.parse(
                                         bill['Bill_Id'].toString(),
                                       ),
@@ -236,7 +289,6 @@ class _SalesReportListState extends State<SalesReportList> {
                                   ),
                                 );
                               },
-
                               child: Text(
                                 billNo,
                                 style: GoogleFonts.poppins(
@@ -247,7 +299,6 @@ class _SalesReportListState extends State<SalesReportList> {
                               ),
                             ),
                           ),
-
                           Text(
                             '₹${totalAmount.toStringAsFixed(2)}',
                             style: GoogleFonts.poppins(
@@ -262,26 +313,23 @@ class _SalesReportListState extends State<SalesReportList> {
                       // Date and Payment Mode
                       subtitle: Padding(
                         padding: const EdgeInsets.only(top: 5),
-
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
-
                           children: [
                             Row(
                               children: [
-                                const Icon(Icons.calendar_month, size: 15),
-
+                                const Icon(
+                                  Icons.calendar_month,
+                                  size: 15,
+                                ),
                                 const SizedBox(width: 10),
-
                                 Text(
                                   '${billDate.day}-${billDate.month}-${billDate.year}',
                                   style: const TextStyle(fontSize: 13),
                                 ),
                               ],
                             ),
-
                             const SizedBox(height: 3),
-
                             Text(
                               bill['Bill_Mode_Name'].toString(),
                               style: const TextStyle(fontSize: 13),
@@ -298,17 +346,13 @@ class _SalesReportListState extends State<SalesReportList> {
           // Bottom Total Amount
           Container(
             width: double.infinity,
-
             padding: const EdgeInsets.all(15),
-
             decoration: BoxDecoration(
               color: Colors.indigo.shade50,
               borderRadius: BorderRadius.circular(10),
             ),
-
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
-
               children: [
                 Text(
                   'Total Sales Amount',
@@ -317,7 +361,6 @@ class _SalesReportListState extends State<SalesReportList> {
                     fontWeight: FontWeight.bold,
                   ),
                 ),
-
                 Text(
                   '₹${totalSalesAmount.toStringAsFixed(2)}',
                   style: GoogleFonts.poppins(

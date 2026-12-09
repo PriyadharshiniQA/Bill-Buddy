@@ -30,24 +30,30 @@ class _SalesReportPageState extends State<SalesReportPage> {
   }
 
   Future<void> getUserDetails() async {
-    final userType = await DatabaseTable.instance.getUserTypeId(widget.userId);
+  final userType = await DatabaseTable.instance.getUserTypeId(
+    widget.userId,
+  );
 
-    final counter = await DatabaseTable.instance.getUserCounterId(
+  int? counter;
+
+  // Only normal User (Type 4) has single counter
+  if (userType == 4) {
+    counter = await DatabaseTable.instance.getUserCounterId(
       widget.userId,
     );
-
-    if (!mounted) return;
-
-    setState(() {
-      userTypeId = userType;
-      counterId = counter;
-    });
-
-    debugPrint('Report User ID: ${widget.userId}');
-    debugPrint('Report User Type ID: $userTypeId');
-    debugPrint('Report Counter ID: $counterId');
   }
 
+  if (!mounted) return;
+
+  setState(() {
+    userTypeId = userType;
+    counterId = counter;
+  });
+
+  debugPrint('Report User ID: ${widget.userId}');
+  debugPrint('Report User Type ID: $userTypeId');
+  debugPrint('Report Counter ID: $counterId');
+}
   // Load Payment Modes
   Future<void> getPaymentModes() async {
     final db = await DatabaseTable.instance.database;

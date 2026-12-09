@@ -6,7 +6,9 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 class Adduser extends StatefulWidget {
-  const Adduser({super.key});
+  final int loggedInUserTypeId;
+
+  const Adduser({super.key, required this.loggedInUserTypeId});
 
   @override
   State<Adduser> createState() => _AdduserState();
@@ -51,7 +53,7 @@ class _AdduserState extends State<Adduser> {
   void initState() {
     super.initState();
 
-    countersFuture = UserDatabase.getActiveCounters();
+    countersFuture = UserDatabase.getCountersWithAssignmentStatus();
 
     loadUserRoles();
   }
@@ -94,7 +96,8 @@ class _AdduserState extends State<Adduser> {
     });
 
     try {
-      final managers = await ManagerBranchManagerDatabase.getBranchManagers();
+      final managers =
+          await UserDatabase.getBranchManagersWithAssignmentStatus();
 
       if (!mounted ||
           requestId != branchManagerLoadRequest ||
@@ -209,6 +212,13 @@ class _AdduserState extends State<Adduser> {
 
   // User Role Dropdown
   Widget _userRolesDropDown() {
+    final filteredRoles = userRoles.where((role) {
+      if (widget.loggedInUserTypeId == 2 && role['User_TypeId'] == 1) {
+        return false;
+      }
+      return true;
+    }).toList();
+
     return DropdownButtonFormField<int>(
       value: selectedUserRoleId,
       decoration: InputDecoration(
@@ -217,31 +227,29 @@ class _AdduserState extends State<Adduser> {
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
       ),
       hint: const Text('Select User Role'),
-
-      items: userRoles.map((role) {
+      items: filteredRoles.map((role) {
         return DropdownMenuItem<int>(
           value: role['User_TypeId'] as int,
           child: Text(role['User_TypeName'].toString()),
         );
       }).toList(),
-
       onChanged: (value) {
         branchManagerLoadRequest++;
 
         setState(() {
           selectedUserRoleId = value;
-
           selectedCounterId = null;
           selectedCounterIds = [];
-
           selectedBranchManagerIds = [];
           branchManagers = [];
-
           isLoadingBranchManagers = false;
         });
 
         if (value == 2) {
           loadBranchManagers();
+        }
+        if (value == 3) {
+          countersFuture = UserDatabase.getCountersWithAssignmentStatus();
         }
       },
     );
@@ -280,23 +288,33 @@ class _AdduserState extends State<Adduser> {
           ...branchManagers.map((manager) {
             final int id = manager['User_Id'] as int;
 
+            // Already assigned to another Manager
+            final bool isAssigned = manager['Is_Assigned'] == 1;
+
             return CheckboxListTile(
               contentPadding: EdgeInsets.zero,
               dense: true,
-              title: Text(manager['User_Name'].toString()),
-              value: selectedBranchManagerIds.contains(id),
+              title: Text(
+                manager['User_Name'].toString(),
+                style: TextStyle(
+                  color: isAssigned ? Colors.grey : Colors.black,
+                ),
+              ),
+              value: isAssigned || selectedBranchManagerIds.contains(id),
               activeColor: Colors.indigo,
-              onChanged: (value) {
-                setState(() {
-                  if (value == true) {
-                    if (!selectedBranchManagerIds.contains(id)) {
-                      selectedBranchManagerIds.add(id);
-                    }
-                  } else {
-                    selectedBranchManagerIds.remove(id);
-                  }
-                });
-              },
+              onChanged: isAssigned
+                  ? null
+                  : (value) {
+                      setState(() {
+                        if (value == true) {
+                          if (!selectedBranchManagerIds.contains(id)) {
+                            selectedBranchManagerIds.add(id);
+                          }
+                        } else {
+                          selectedBranchManagerIds.remove(id);
+                        }
+                      });
+                    },
             );
           }),
 
@@ -326,6 +344,7 @@ class _AdduserState extends State<Adduser> {
   }
 
   // Branch Manager - Multiple Counter Selection
+
   Widget _branchManagerCounters() {
     return FutureBuilder<List<Map<String, dynamic>>>(
       future: countersFuture,
@@ -361,31 +380,38 @@ class _AdduserState extends State<Adduser> {
                 'Select Counters',
                 style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
               ),
-
               const SizedBox(height: 8),
 
               ...counters.map((counter) {
                 final int counterId = counter['Counter_Id'] as int;
-
                 final String counterName = counter['Counter_Name'].toString();
+
+                // Only another Branch Manager assignment
+                // should disable this counter.
+                final bool isAssignedToAnotherBM = counter['Is_Assigned'] == 1;
 
                 return CheckboxListTile(
                   contentPadding: EdgeInsets.zero,
                   dense: true,
-                  title: Text(counterName),
-                  value: selectedCounterIds.contains(counterId),
-                  activeColor: Colors.indigo,
-                  onChanged: (checked) {
-                    setState(() {
-                      if (checked == true) {
-                        if (!selectedCounterIds.contains(counterId)) {
-                          selectedCounterIds.add(counterId);
-                        }
-                      } else {
-                        selectedCounterIds.remove(counterId);
-                      }
-                    });
-                  },
+                  title: Text(
+                    counterName,
+                    style: const TextStyle(color: Colors.black),
+                  ),
+                  value:
+                      isAssignedToAnotherBM ||
+                      selectedCounterIds.contains(counterId),
+
+                  onChanged: isAssignedToAnotherBM
+                      ? null
+                      : (checked) {
+                          setState(() {
+                            if (checked == true) {
+                              selectedCounterIds.add(counterId);
+                            } else {
+                              selectedCounterIds.remove(counterId);
+                            }
+                          });
+                        },
                 );
               }),
 
@@ -398,7 +424,6 @@ class _AdduserState extends State<Adduser> {
                     '${selectedCounterIds.length} counters selected',
                     style: const TextStyle(fontWeight: FontWeight.w500),
                   ),
-
                   TextButton(
                     onPressed: () {
                       setState(() {
@@ -674,7 +699,6 @@ class _AdduserState extends State<Adduser> {
                   SnackBar(
                     content: Text(
                       'The Branch Managers are already assigned: $assignedNames',
-                       
                     ),
                     backgroundColor: Colors.red,
                     behavior: SnackBarBehavior.floating,

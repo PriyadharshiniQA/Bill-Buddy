@@ -1,4 +1,3 @@
-import 'package:billbuddy/Counter/AddCounter.dart';
 import 'package:billbuddy/Counter/counter_Page.dart';
 import 'package:billbuddy/DatabaseTable/database_table.dart';
 import 'package:billbuddy/ItemMenu/item_menu_page.dart';
@@ -21,6 +20,8 @@ class _MasterSettingsPageState extends State<MasterSettingsPage> {
   String userMode = '';
   String userRole = '';
 
+  int? userTypeId;
+
   @override
   void initState() {
     super.initState();
@@ -37,7 +38,7 @@ class _MasterSettingsPageState extends State<MasterSettingsPage> {
 
     final result = await db.rawQuery(
       '''
-    SELECT UT.User_TypeName
+    SELECT UT.User_TypeName, UT.User_TypeId
     FROM Users U
     INNER JOIN User_Type UT
     ON U.User_TypeId = UT.User_TypeId
@@ -50,9 +51,14 @@ class _MasterSettingsPageState extends State<MasterSettingsPage> {
 
     setState(() {
       userMode = mode;
+
       userRole = result.isNotEmpty
           ? result.first['User_TypeName'].toString()
           : '';
+
+      userTypeId = result.isNotEmpty
+          ? result.first['User_TypeId'] as int
+          : null;
     });
   }
 
@@ -153,7 +159,9 @@ class _MasterSettingsPageState extends State<MasterSettingsPage> {
                 ),
               ),
             ],
-            if (userMode == 'Multi Users' && userRole == 'Admin') ...[
+
+            if ((userMode == 'Multi Users') &&
+                (userRole == 'Admin' || userRole == 'Manager')) ...[
               Card(
                 child: ListTile(
                   leading: CircleAvatar(
@@ -167,7 +175,9 @@ class _MasterSettingsPageState extends State<MasterSettingsPage> {
                     Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (context) => const UserManagement(),
+                        builder: (context) => UserManagement(
+                          loggedInUserTypeId: userTypeId!,
+                        ),
                       ),
                     );
                   },

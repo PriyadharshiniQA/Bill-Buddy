@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 class UserManagement extends StatefulWidget {
-  const UserManagement({super.key});
+  final int loggedInUserTypeId;
+
+  const UserManagement({super.key, required this.loggedInUserTypeId});
 
   @override
   State<UserManagement> createState() => _UserManagementState();
@@ -56,7 +58,10 @@ class _UserManagementState extends State<UserManagement> {
         onPressed: () async {
           await Navigator.push(
             context,
-            MaterialPageRoute(builder: (context) => const Adduser()),
+            MaterialPageRoute(
+              builder: (context) =>
+                  Adduser(loggedInUserTypeId: widget.loggedInUserTypeId),
+            ),
           );
 
           if (!mounted) return;

@@ -1,4 +1,3 @@
-
 import 'package:billbuddy/DatabaseTable/database_table.dart';
 import 'package:billbuddy/SignUp/AddCounter.dart';
 import 'package:billbuddy/UserManagement/ManagerMapping.dart';
@@ -9,10 +8,7 @@ import 'package:google_fonts/google_fonts.dart';
 class Edituser extends StatefulWidget {
   final int userId;
 
-  const Edituser({
-    super.key,
-    required this.userId,
-  });
+  const Edituser({super.key, required this.userId});
 
   @override
   State<Edituser> createState() => _EdituserState();
@@ -45,14 +41,11 @@ class _EdituserState extends State<Edituser> {
 
   Future<List<Map<String, dynamic>>>? countersFuture;
 
-  final TextEditingController userNameController =
-      TextEditingController();
+  final TextEditingController userNameController = TextEditingController();
 
-  final TextEditingController emailController =
-      TextEditingController();
+  final TextEditingController emailController = TextEditingController();
 
-  final TextEditingController passwordController =
-      TextEditingController();
+  final TextEditingController passwordController = TextEditingController();
 
   final TextEditingController confirmPasswordController =
       TextEditingController();
@@ -61,7 +54,9 @@ class _EdituserState extends State<Edituser> {
   void initState() {
     super.initState();
 
-    countersFuture = UserDatabase.getActiveCounters();
+    countersFuture = UserDatabase.getCountersWithAssignmentStatus(
+      excludeUserId: widget.userId,
+    );
 
     loadExistingUser();
   }
@@ -87,8 +82,9 @@ class _EdituserState extends State<Edituser> {
         throw Exception('User not found');
       }
 
-      final assignedCounterIds =
-          await UserDatabase.getAssignedCounterIds(widget.userId);
+      final assignedCounterIds = await UserDatabase.getAssignedCounterIds(
+        widget.userId,
+      );
 
       // Get existing Branch Managers assigned to this Manager
       final assignedBranchManagerIds =
@@ -99,27 +95,24 @@ class _EdituserState extends State<Edituser> {
       setState(() {
         userRoles = roles;
 
-        userNameController.text =
-            (user['User_Name'] ?? '').toString();
+        userNameController.text = (user['User_Name'] ?? '').toString();
 
-        emailController.text =
-            (user['Email_Id'] ?? '').toString();
+        emailController.text = (user['Email_Id'] ?? '').toString();
 
-     passwordController.text =
-    (user['PassWord'] ?? '').toString();
+        passwordController.text = (user['PassWord'] ?? '').toString();
 
-confirmPasswordController.text =
-    (user['Confirm_Password'] ?? '').toString();
+        confirmPasswordController.text = (user['Confirm_Password'] ?? '')
+            .toString();
 
         selectedUserRoleId = user['User_TypeId'] as int?;
 
         selectedCounterId = user['Counter_Id'] as int?;
 
-        selectedCounterIds =
-            assignedCounterIds.map((id) => id as int).toList();
+        selectedCounterIds = assignedCounterIds.map((id) => id as int).toList();
 
-        selectedBranchManagerIds =
-            assignedBranchManagerIds.map((id) => id as int).toList();
+        selectedBranchManagerIds = assignedBranchManagerIds
+            .map((id) => id as int)
+            .toList();
 
         isUserActive = (user['Is_Active'] ?? 1) == 1;
 
@@ -153,8 +146,9 @@ confirmPasswordController.text =
     });
 
     try {
-      final managers =
-          await ManagerBranchManagerDatabase.getBranchManagers();
+      final managers = await UserDatabase.getBranchManagersWithAssignmentStatus(
+        excludeManagerUserId: widget.userId,
+      );
 
       if (!mounted ||
           requestId != branchManagerLoadRequest ||
@@ -183,10 +177,7 @@ confirmPasswordController.text =
       appBar: AppBar(
         title: Text(
           'Edit User',
-          style: GoogleFonts.poppins(
-            fontSize: 20,
-            fontWeight: FontWeight.bold,
-          ),
+          style: GoogleFonts.poppins(fontSize: 20, fontWeight: FontWeight.bold),
         ),
       ),
       body: isLoading
@@ -280,9 +271,7 @@ confirmPasswordController.text =
       decoration: InputDecoration(
         labelText: 'User Role',
         prefixIcon: const Icon(Icons.manage_accounts),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-        ),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
       ),
       hint: const Text('Select User Role'),
       items: userRoles.map((role) {
@@ -308,6 +297,11 @@ confirmPasswordController.text =
         if (value == 2) {
           loadBranchManagers();
         }
+        if (value == 3) {
+          countersFuture = UserDatabase.getCountersWithAssignmentStatus(
+            excludeUserId: widget.userId,
+          );
+        }
       },
     );
   }
@@ -315,9 +309,7 @@ confirmPasswordController.text =
   // Manager - Branch Manager Multi Selection
   Widget _managerBranchSelection() {
     if (isLoadingBranchManagers) {
-      return const Center(
-        child: CircularProgressIndicator(),
-      );
+      return const Center(child: CircularProgressIndicator());
     }
 
     if (branchManagers.isEmpty) {
@@ -339,10 +331,7 @@ confirmPasswordController.text =
         children: [
           const Text(
             'Select Branch Managers',
-            style: TextStyle(
-              fontWeight: FontWeight.bold,
-              fontSize: 15,
-            ),
+            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
           ),
 
           const SizedBox(height: 8),
@@ -350,23 +339,33 @@ confirmPasswordController.text =
           ...branchManagers.map((manager) {
             final int id = manager['User_Id'] as int;
 
+            // Already assigned to ANOTHER Manager
+            final bool isAssigned = manager['Is_Assigned'] == 1;
+
             return CheckboxListTile(
               contentPadding: EdgeInsets.zero,
               dense: true,
-              title: Text(manager['User_Name'].toString()),
-              value: selectedBranchManagerIds.contains(id),
+              title: Text(
+                manager['User_Name'].toString(),
+                style: TextStyle(
+                  color: isAssigned ? Colors.grey : Colors.black,
+                ),
+              ),
+              value: isAssigned || selectedBranchManagerIds.contains(id),
               activeColor: Colors.indigo,
-              onChanged: (value) {
-                setState(() {
-                  if (value == true) {
-                    if (!selectedBranchManagerIds.contains(id)) {
-                      selectedBranchManagerIds.add(id);
-                    }
-                  } else {
-                    selectedBranchManagerIds.remove(id);
-                  }
-                });
-              },
+              onChanged: isAssigned
+                  ? null
+                  : (value) {
+                      setState(() {
+                        if (value == true) {
+                          if (!selectedBranchManagerIds.contains(id)) {
+                            selectedBranchManagerIds.add(id);
+                          }
+                        } else {
+                          selectedBranchManagerIds.remove(id);
+                        }
+                      });
+                    },
             );
           }),
 
@@ -400,9 +399,7 @@ confirmPasswordController.text =
       future: countersFuture,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(
-            child: CircularProgressIndicator(),
-          );
+          return const Center(child: CircularProgressIndicator());
         }
 
         if (snapshot.hasError) {
@@ -430,10 +427,7 @@ confirmPasswordController.text =
             children: [
               const Text(
                 'Select Counters',
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                ),
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
               ),
 
               const SizedBox(height: 8),
@@ -441,23 +435,35 @@ confirmPasswordController.text =
               ...counters.map((counter) {
                 final int counterId = counter['Counter_Id'] as int;
 
+                // Assigned to ANOTHER Branch Manager
+                final bool isAssignedToAnotherBM = counter['Is_Assigned'] == 1;
+
                 return CheckboxListTile(
                   contentPadding: EdgeInsets.zero,
                   dense: true,
-                  title: Text(counter['Counter_Name'].toString()),
-                  value: selectedCounterIds.contains(counterId),
+                  title: Text(
+                    counter['Counter_Name'].toString(),
+                    style: TextStyle(
+                      color: isAssignedToAnotherBM ? Colors.grey : Colors.black,
+                    ),
+                  ),
+                  value:
+                      isAssignedToAnotherBM ||
+                      selectedCounterIds.contains(counterId),
                   activeColor: Colors.indigo,
-                  onChanged: (checked) {
-                    setState(() {
-                      if (checked == true) {
-                        if (!selectedCounterIds.contains(counterId)) {
-                          selectedCounterIds.add(counterId);
-                        }
-                      } else {
-                        selectedCounterIds.remove(counterId);
-                      }
-                    });
-                  },
+                  onChanged: isAssignedToAnotherBM
+                      ? null
+                      : (checked) {
+                          setState(() {
+                            if (checked == true) {
+                              if (!selectedCounterIds.contains(counterId)) {
+                                selectedCounterIds.add(counterId);
+                              }
+                            } else {
+                              selectedCounterIds.remove(counterId);
+                            }
+                          });
+                        },
                 );
               }),
 
@@ -495,9 +501,7 @@ confirmPasswordController.text =
         labelText: 'User Name',
         hintText: 'Enter User Name',
         prefixIcon: const Icon(Icons.person_outline),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(6),
-        ),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(6)),
       ),
       validator: (value) {
         if (value == null || value.trim().isEmpty) {
@@ -517,9 +521,7 @@ confirmPasswordController.text =
         labelText: 'Email ID',
         hintText: 'Enter Email ID',
         prefixIcon: const Icon(Icons.email_outlined),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(6),
-        ),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(6)),
       ),
       validator: (value) {
         if (value == null || value.trim().isEmpty) {
@@ -548,9 +550,7 @@ confirmPasswordController.text =
         prefixIcon: const Icon(Icons.lock_outline),
         suffixIcon: IconButton(
           icon: Icon(
-            isPasswordVisible
-                ? Icons.visibility
-                : Icons.visibility_off,
+            isPasswordVisible ? Icons.visibility : Icons.visibility_off,
           ),
           onPressed: () {
             setState(() {
@@ -558,9 +558,7 @@ confirmPasswordController.text =
             });
           },
         ),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(6),
-        ),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(6)),
       ),
       validator: (value) {
         if (value == null || value.isEmpty) return null;
@@ -597,20 +595,15 @@ confirmPasswordController.text =
         prefixIcon: const Icon(Icons.lock_reset_outlined),
         suffixIcon: IconButton(
           icon: Icon(
-            isConfirmPasswordVisible
-                ? Icons.visibility
-                : Icons.visibility_off,
+            isConfirmPasswordVisible ? Icons.visibility : Icons.visibility_off,
           ),
           onPressed: () {
             setState(() {
-              isConfirmPasswordVisible =
-                  !isConfirmPasswordVisible;
+              isConfirmPasswordVisible = !isConfirmPasswordVisible;
             });
           },
         ),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(6),
-        ),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(6)),
       ),
       validator: (value) {
         if (passwordController.text.isEmpty &&
@@ -658,10 +651,7 @@ confirmPasswordController.text =
       child: SwitchListTile(
         title: Text(
           isUserActive ? 'Active User' : 'Inactive User',
-          style: GoogleFonts.poppins(
-            fontSize: 14,
-            fontWeight: FontWeight.w500,
-          ),
+          style: GoogleFonts.poppins(fontSize: 14, fontWeight: FontWeight.w500),
         ),
         subtitle: Text(
           isUserActive
@@ -706,10 +696,7 @@ confirmPasswordController.text =
             : const Icon(Icons.update),
         label: Text(
           isUpdating ? 'Updating...' : 'Update User',
-          style: GoogleFonts.poppins(
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
-          ),
+          style: GoogleFonts.poppins(fontSize: 14, fontWeight: FontWeight.w600),
         ),
         onPressed: isUpdating ? null : _updateUser,
       ),
@@ -726,43 +713,29 @@ confirmPasswordController.text =
     // Manager Validation
     if (selectedUserRoleId == 2) {
       if (isLoadingBranchManagers) {
-        _showMessage(
-          'Please wait, loading Branch Managers',
-          Colors.red,
-        );
+        _showMessage('Please wait, loading Branch Managers', Colors.red);
         return;
       }
 
       if (branchManagers.isEmpty) {
-        _showMessage(
-          'Please add Branch Managers first',
-          Colors.red,
-        );
+        _showMessage('Please add Branch Managers first', Colors.red);
         return;
       }
 
       if (selectedBranchManagerIds.isEmpty) {
-        _showMessage(
-          'Please select at least one Branch Manager',
-          Colors.red,
-        );
+        _showMessage('Please select at least one Branch Manager', Colors.red);
         return;
       }
     }
 
     // Branch Manager Validation
-    if (selectedUserRoleId == 3 &&
-        selectedCounterIds.isEmpty) {
-      _showMessage(
-        'Please select at least one Counter',
-        Colors.red,
-      );
+    if (selectedUserRoleId == 3 && selectedCounterIds.isEmpty) {
+      _showMessage('Please select at least one Counter', Colors.red);
       return;
     }
 
     // User Counter Validation
-    if (selectedUserRoleId == 4 &&
-        selectedCounterId == null) {
+    if (selectedUserRoleId == 4 && selectedCounterId == null) {
       _showMessage('Please select Counter', Colors.red);
       return;
     }
@@ -780,9 +753,9 @@ confirmPasswordController.text =
       if (selectedUserRoleId == 2) {
         final assignedBranchManagers =
             await UserDatabase.getAlreadyAssignedBranchManagers(
-          selectedBranchManagerIds,
-          excludeManagerUserId: widget.userId,
-        );
+              selectedBranchManagerIds,
+              excludeManagerUserId: widget.userId,
+            );
 
         if (assignedBranchManagers.isNotEmpty) {
           final assignedNames = assignedBranchManagers
@@ -806,8 +779,7 @@ confirmPasswordController.text =
 
       // Branch Manager - Check already assigned Counters
       if (selectedUserRoleId == 3) {
-        final assignedCounters =
-            await UserDatabase.getAlreadyAssignedCounters(
+        final assignedCounters = await UserDatabase.getAlreadyAssignedCounters(
           selectedCounterIds,
           excludeUserId: widget.userId,
         );
@@ -840,13 +812,9 @@ confirmPasswordController.text =
         userName: userNameController.text.trim(),
         email: emailController.text.trim(),
 
-        counterId: selectedUserRoleId == 4
-            ? selectedCounterId
-            : null,
+        counterId: selectedUserRoleId == 4 ? selectedCounterId : null,
 
-        selectedCounterIds: selectedUserRoleId == 3
-            ? selectedCounterIds
-            : [],
+        selectedCounterIds: selectedUserRoleId == 3 ? selectedCounterIds : [],
 
         selectedBranchManagerIds: selectedUserRoleId == 2
             ? selectedBranchManagerIds
@@ -871,17 +839,11 @@ confirmPasswordController.text =
       });
 
       if (result > 0) {
-        _showMessage(
-          'User updated successfully',
-          Colors.green,
-        );
+        _showMessage('User updated successfully', Colors.green);
 
         Navigator.pop(context, true);
       } else {
-        _showMessage(
-          'Unable to update user',
-          Colors.red,
-        );
+        _showMessage('Unable to update user', Colors.red);
       }
     } catch (e) {
       if (!mounted) return;
@@ -890,10 +852,7 @@ confirmPasswordController.text =
         isUpdating = false;
       });
 
-      _showMessage(
-        'Unable to update user: $e',
-        Colors.red,
-      );
+      _showMessage('Unable to update user: $e', Colors.red);
     }
   }
 
