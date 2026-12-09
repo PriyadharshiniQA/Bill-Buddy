@@ -6,8 +6,8 @@ import 'package:google_fonts/google_fonts.dart';
 
 class NewBillpage extends StatefulWidget {
   final int userId;
-  final int counterId;
-  const NewBillpage({super.key, required this.counterId, required this.userId});
+
+  const NewBillpage({super.key, required this.userId});
 
   @override
   State<NewBillpage> createState() => _NewBillpageState();
@@ -26,11 +26,45 @@ class _NewBillpageState extends State<NewBillpage> {
 
   final TextEditingController searchController = TextEditingController();
 
+  List<Map<String, dynamic>> availableCounters = [];
+
+  int? selectedCounterId;
+
+  bool isCounterLoading = true;
   @override
   void initState() {
     super.initState();
+
     _loadItems();
     _getNextBillNo();
+    _loadCounters();
+  }
+
+  Future<void> _loadCounters() async {
+    try {
+      final result = await service.getAvailableCounters(widget.userId);
+
+      if (!mounted) return;
+
+      setState(() {
+        availableCounters = result;
+
+        // Automatically select when only one counter exists
+        if (result.length == 1) {
+          selectedCounterId = result.first['Counter_Id'] as int;
+        }
+
+        isCounterLoading = false;
+      });
+    } catch (e) {
+      debugPrint('Counter loading error: $e');
+
+      if (!mounted) return;
+
+      setState(() {
+        isCounterLoading = false;
+      });
+    }
   }
 
   // Load items
@@ -110,6 +144,15 @@ class _NewBillpageState extends State<NewBillpage> {
   double get totalAmount => service.getTotalAmount(itemList, itemQuantities);
 
   Future<void> _reviewBill() async {
+    if (selectedCounterId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please select a counter'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
     // Step 1: Selected items list
     List<Map<String, dynamic>> selectedItems = [];
 
@@ -135,7 +178,7 @@ class _NewBillpageState extends State<NewBillpage> {
           selectedItems: selectedItems,
           totalAmount: totalAmount,
           billNo: nextBillNo,
-          counterId: widget.counterId,
+          counterId: selectedCounterId!,
         ),
       ),
     );
@@ -210,18 +253,58 @@ class _NewBillpageState extends State<NewBillpage> {
           ],
         ),
       ),
-
       body: Padding(
         padding: const EdgeInsets.all(15),
-        child: NewBillList(
-          items: filteredItemList,
-          quantities: itemQuantities,
-          controllers: quantityControllers,
-          onIncrease: _increaseQuantity,
-          onDecrease: _decreaseQuantity,
-          onQuantityChanged: _quantityChanged,
-          searchController: searchController,
-          onSearchChanged: _searchItems,
+        child: Column(
+          children: [
+            // Counter Dropdown
+            if (isCounterLoading)
+              const CircularProgressIndicator()
+            else if (availableCounters.isEmpty)
+              const Text(
+                'No active counter assigned to this user',
+                style: TextStyle(color: Colors.red),
+              )
+            else
+              DropdownButtonFormField<int>(
+                
+                initialValue: selectedCounterId,
+                decoration: InputDecoration(
+                  labelText: 'Select Counter',
+                  prefixIcon: const Icon(Icons.store),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    
+                  ),
+                ),
+                items: availableCounters.map((counter) {
+                  return DropdownMenuItem<int>(
+                    value: counter['Counter_Id'] as int,
+                    child: Text(counter['Counter_Name'].toString()),
+                  );
+                }).toList(),
+                onChanged: (value) {
+                  setState(() {
+                    selectedCounterId = value;
+                  });
+                },
+              ),
+
+            const SizedBox(height: 15),
+
+            Expanded(
+              child: NewBillList(
+                items: filteredItemList,
+                quantities: itemQuantities,
+                controllers: quantityControllers,
+                onIncrease: _increaseQuantity,
+                onDecrease: _decreaseQuantity,
+                onQuantityChanged: _quantityChanged,
+                searchController: searchController,
+                onSearchChanged: _searchItems,
+              ),
+            ),
+          ],
         ),
       ),
 
@@ -243,7 +326,7 @@ class _NewBillpageState extends State<NewBillpage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Combination: $totalCombination',
+                      'Item Selection: $totalCombination',
                       style: const TextStyle(color: Colors.white),
                     ),
                     Text(
@@ -262,7 +345,12 @@ class _NewBillpageState extends State<NewBillpage> {
                 ),
 
                 ElevatedButton(
-                  onPressed: totalQuantity == 0 ? null : _reviewBill,
+                  onPressed:
+                      totalQuantity == 0 ||
+                          selectedCounterId == null ||
+                          isCounterLoading
+                      ? null
+                      : _reviewBill,
                   child: const Text('Review Bill'),
                 ),
               ],

@@ -32,44 +32,66 @@ class HomePageState extends State<HomePage> {
   }
 
   Future<void> loadDashboard() async {
+  try {
     final userTypeId = await DatabaseTable.instance.getUserTypeId(
       widget.userId,
     );
 
-    if (userTypeId == null || ![1, 2, 3].contains(userTypeId)) {
-      throw Exception('Invalid user type');
+    debugPrint('Logged User ID: ${widget.userId}');
+    debugPrint('User Type ID: $userTypeId');
+
+    if (userTypeId == null || ![1, 2, 3, 4].contains(userTypeId)) {
+      throw Exception('Invalid user type: $userTypeId');
     }
 
     int? counterId;
+    List<int>? counterIds;
 
-    // User Type 3 - Assigned Counter Only
     if (userTypeId == 3) {
-      counterId = await DatabaseTable.instance.getUserCounterId(widget.userId);
+      counterIds = await DatabaseTable.instance
+          .getBranchManagerCounterIds(widget.userId);
+
+      debugPrint('Branch Manager Counter IDs: $counterIds');
+    } else if (userTypeId == 4) {
+      counterId = await DatabaseTable.instance.getUserCounterId(
+        widget.userId,
+      );
+
+      debugPrint('User Counter ID: $counterId');
 
       if (counterId == null) {
         throw Exception('User counter not found');
       }
     }
 
-    // Dashboard Summary
-    final billData = await DatabaseTable.instance.getTodayDashboardSummary(
+    final billData =
+        await DatabaseTable.instance.getTodayDashboardSummary(
       counterId: counterId,
+      counterIds: counterIds,
     );
 
-    // Payment Summary
-    final paymentData = await DatabaseTable.instance.getTodayPaymentSummary(
+    debugPrint('Dashboard Bill Data: $billData');
+
+    final paymentData =
+        await DatabaseTable.instance.getTodayPaymentSummary(
       counterId: counterId,
+      counterIds: counterIds,
     );
+
+    debugPrint('Payment Summary Data: $paymentData');
 
     if (!mounted) return;
 
     setState(() {
-      totalBills = billData['TotalBills'] as int;
+      totalBills = (billData['TotalBills'] as num).toInt();
       totalAmount = (billData['TotalAmount'] as num).toDouble();
       paymentSummary = paymentData;
     });
+  } catch (e, stackTrace) {
+    debugPrint('Dashboard Error: $e');
+    debugPrint('Stack Trace: $stackTrace');
   }
-
+}
   Future<void> loadUserName() async {
     final db = await DatabaseTable.instance.database;
 

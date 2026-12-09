@@ -33,10 +33,10 @@ class _SignUpPageState extends State<SignUpPage> {
 
   bool isLoading = false;
 
-  //Cunter List shown in dropdown
-  List<Map<String, dynamic>> counterList = [];
+  // //Counter List shown in dropdown
+  // List<Map<String, dynamic>> counterList = [];
 
-  int? selectedCounterId;
+  // int? selectedCounterId;
 
   @override
   void initState() {
@@ -183,10 +183,10 @@ class _SignUpPageState extends State<SignUpPage> {
 
   // Sign Up Function
   Future<void> signUp() async {
-    if (selectedCounterId == null) {
-      showMessage('Please select a Counter', Colors.red);
-      return;
-    }
+    // if (selectedCounterId == null) {
+    //   showMessage('Please select a Counter', Colors.red);
+    //   return;
+    // }
     if (!formKey.currentState!.validate()) {
       return;
     }
@@ -259,7 +259,7 @@ class _SignUpPageState extends State<SignUpPage> {
           'Email_Id': email,
           'PassWord': password,
           'Confirm_Password': password,
-          'Counter_Id': selectedCounterId,
+          'Counter_Id': null,
           'User_TypeId': adminId,
           'Is_Active': 1,
         });
@@ -515,16 +515,16 @@ class _SignUpPageState extends State<SignUpPage> {
                     ),
 
                     const SizedBox(height: 25),
-                    CounterPage(
-                      onCounterChanged: (counterId) {
-                        if (!mounted) return;
+                    // CounterPage(
+                    //   onCounterChanged: (counterId) {
+                    //     if (!mounted) return;
 
-                        setState(() {
-                          selectedCounterId = counterId;
-                        });
-                      },
-                    ),
-                    const SizedBox(height: 18),
+                    //     setState(() {
+                    //       selectedCounterId = counterId;
+                    //     });
+                    //   },
+                    // ),
+                    // const SizedBox(height: 18),
 
                     // Sign Up Button
                     SizedBox(

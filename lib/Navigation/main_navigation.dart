@@ -30,32 +30,50 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
   //for User permission
   int? userTypeId;
 
+bool get canAccessMasterSettings {
+  return userTypeId == 1 ||  // Admin
+      userTypeId == 2 ||    // Manager
+      userTypeId == 3;      // Branch Manager
+}
+
   @override
   void initState() {
     super.initState();
     loadCounterId();
   }
 
-  // Get Counter ID using User ID
-  Future<void> loadCounterId() async {
-    final id = await DatabaseTable.instance.getUserCounterId(widget.userId);
+ Future<void> loadCounterId() async {
+  final typeId = await DatabaseTable.instance.getUserTypeId(
+    widget.userId,
+  );
 
-    final typeId = await DatabaseTable.instance.getUserTypeId(widget.userId);
+  int? id;
 
-    if (!mounted) return;
+  // User Counter - Single Counter
+  if (typeId == 4) {
+    id = await DatabaseTable.instance.getUserCounterId(widget.userId);
 
-    setState(() {
-      counterId = id;
-      userTypeId = typeId;
-      selectedIndex = 0;
-      isLoading = false;
-    });
-
-    print('Logged User ID: ${widget.userId}');
-    print('Logged Counter ID: $counterId');
-    print('Logged User Type ID: $userTypeId');
+    if (id == null) {
+      debugPrint('User Counter ID not found');
+    }
   }
 
+  // Branch Manager - Multiple Counters
+  // Admin & Manager - Counter ID not required
+
+  if (!mounted) return;
+
+  setState(() {
+    counterId = id;
+    userTypeId = typeId;
+    selectedIndex = 0;
+    isLoading = false;
+  });
+
+  debugPrint('Logged User ID: ${widget.userId}');
+  debugPrint('Logged Counter ID: $counterId');
+  debugPrint('Logged User Type ID: $userTypeId');
+}
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -116,17 +134,17 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
         ],
       ),
 
-      body: isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : counterId == null
-          ? const Center(child: Text('Counter ID not found for this user'))
-          : _getCurrentPage(),
+  body: isLoading
+    ? const Center(child: CircularProgressIndicator())
+    : (userTypeId == 4 && counterId == null)
+    ? const Center(child: Text('Counter ID not found for this user'))
+    : _getCurrentPage(),
 
       bottomNavigationBar: BottomNavigation(
         selectedIndex: selectedIndex,
-        showMasterSettings: UserPermission.canAccessMasterSettings(userTypeId),
+        showMasterSettings: canAccessMasterSettings,
         onItemTapped: (index) {
-          if (index >= 3 && userTypeId == 3) {
+          if (index == 3 && !canAccessMasterSettings) {
             return;
           }
 
@@ -148,7 +166,7 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
         return NewBillpage(
           key: UniqueKey(),
           userId: widget.userId,
-          counterId: counterId!,
+          
         );
 
      case 2:
@@ -158,7 +176,7 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
   );
 
  case 3:
-  if (UserPermission.canAccessMasterSettings(userTypeId)) {
+  if (canAccessMasterSettings) {
     return MasterSettingsPage(
       key: UniqueKey(),
       userId: widget.userId,

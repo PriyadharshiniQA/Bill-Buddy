@@ -29,7 +29,7 @@ Widget build(BuildContext context) {
     ),
   ];
 
-  // Admin and Manager only
+  // Admin, Manager and Branch Manager only
   if (showMasterSettings) {
     items.add(
       const BottomNavigationBarItem(

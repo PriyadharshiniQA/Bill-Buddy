@@ -58,7 +58,7 @@ class _SalesReportListState extends State<SalesReportList> {
 
       int? counterId;
 
-      if (userTypeId == 3) {
+      if (userTypeId == 3 || userTypeId == 4) {
         counterId = await DatabaseTable.instance.getUserCounterId(
           widget.userId,
         );
@@ -68,7 +68,7 @@ class _SalesReportListState extends State<SalesReportList> {
         }
       }
 
-      if (userTypeId == null || ![1, 2, 3].contains(userTypeId)) {
+      if (userTypeId == null || ![1, 2, 3, 4].contains(userTypeId)) {
         throw Exception('Invalid user type');
       }
       final db = await DatabaseTable.instance.database;
@@ -103,14 +103,14 @@ class _SalesReportListState extends State<SalesReportList> {
     ON B.Bill_Mode_Id = M.Bill_Mode_Id
   WHERE B.Bill_Date >= ?
     AND B.Bill_Date < ?
-    ${userTypeId == 3 ? 'AND B.Counter_Id = ?' : ''}
+   ${(userTypeId == 3 || userTypeId == 4) ? 'AND B.Counter_Id = ?' : ''}
     ${paymentMode == 'All' ? '' : 'AND M.Bill_Mode_Name = ?'}
   ORDER BY B.Bill_Date DESC
   ''',
         [
           startDate.toIso8601String(),
           endDate.toIso8601String(),
-          if (userTypeId == 3) counterId,
+          if (userTypeId == 3 || userTypeId == 4) counterId,
           if (paymentMode != 'All') paymentMode,
         ],
       );

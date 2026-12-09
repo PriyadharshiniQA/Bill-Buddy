@@ -333,30 +333,62 @@ class DatabaseTable {
   /*Get Today's Total Bills and Total Amount.COALESCE() - Purpose of coalesce , the sum result is having null means it stores 0
    . rawQuery is used to select the data*/
 
-  Future<Map<String, dynamic>> getTodayDashboardSummary({
-    int? counterId,
-  }) async {
-    final db = await database;
+ Future<Map<String, dynamic>> getTodayDashboardSummary({
+  int? counterId,
+  List<int>? counterIds,
+}) async {
+  final db = await database;
 
-    final result = await db.rawQuery('''
+  String counterCondition = '';
+  List<dynamic> args = [];
+
+  if (counterIds != null) {
+    if (counterIds.isEmpty) {
+      return {'TotalBills': 0, 'TotalAmount': 0};
+    }
+
+    final placeholders = List.filled(counterIds.length, '?').join(',');
+    counterCondition = 'AND Counter_Id IN ($placeholders)';
+    args.addAll(counterIds);
+  } else if (counterId != null) {
+    counterCondition = 'AND Counter_Id = ?';
+    args.add(counterId);
+  }
+
+  final result = await db.rawQuery('''
     SELECT
       COUNT(Bill_Id) AS TotalBills,
       COALESCE(SUM(Total_Amount), 0) AS TotalAmount
     FROM Bill_Header
     WHERE date(Bill_Date) = date('now', 'localtime')
-    ${counterId == null ? '' : 'AND Counter_Id = ?'}
-    ''', counterId == null ? [] : [counterId]);
+    $counterCondition
+  ''', args);
 
-    return result.first;
-  }
+  return result.first;
+}
   //Get Payment Summary
 
   Future<List<Map<String, dynamic>>> getTodayPaymentSummary({
-    int? counterId,
-  }) async {
-    final db = await database;
+  int? counterId,
+  List<int>? counterIds,
+}) async {
+  final db = await database;
 
-    final result = await db.rawQuery('''
+  String counterCondition = '';
+  List<dynamic> args = [];
+
+  if (counterIds != null) {
+    if (counterIds.isEmpty) return [];
+
+    final placeholders = List.filled(counterIds.length, '?').join(',');
+    counterCondition = 'AND H.Counter_Id IN ($placeholders)';
+    args.addAll(counterIds);
+  } else if (counterId != null) {
+    counterCondition = 'AND H.Counter_Id = ?';
+    args.add(counterId);
+  }
+
+  final result = await db.rawQuery('''
     SELECT
       M.Bill_Mode_Name AS PaymentMode,
       COUNT(H.Bill_Id) AS BillCount,
@@ -365,12 +397,12 @@ class DatabaseTable {
     INNER JOIN Mode_of_Bill M
       ON H.Bill_Mode_Id = M.Bill_Mode_Id
     WHERE date(H.Bill_Date) = date('now', 'localtime')
-    ${counterId == null ? '' : 'AND H.Counter_Id = ?'}
+    $counterCondition
     GROUP BY M.Bill_Mode_Id, M.Bill_Mode_Name
-    ''', counterId == null ? [] : [counterId]);
+  ''', args);
 
-    return result;
-  }
+  return result;
+}
 
   //Get User Counter ID
   Future<int?> getUserCounterId(int userId) async {
@@ -392,6 +424,20 @@ class DatabaseTable {
 
     return null;
   }
+  //getBranchManagerCounterIds
+  Future<List<int>> getBranchManagerCounterIds(int userId) async {
+  final db = await database;
+
+  final result = await db.query(
+    'BM_Mapping',
+    columns: ['Counter_Id'],
+    where: 'User_Id = ?',
+    whereArgs: [userId],
+  );
+
+  return result.map((row) => row['Counter_Id'] as int).toList();
+}
+
 
   Future<int?> getUserTypeId(int userId) async {
     final db = await database;

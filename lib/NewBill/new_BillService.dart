@@ -43,4 +43,57 @@ class NewBillService {
 
     return total;
   }
+
+  // Get counters based on logged-in user role
+Future<List<Map<String, dynamic>>> getAvailableCounters(
+  int userId,
+) async {
+  final db = await DatabaseTable.instance.database;
+
+  final userTypeId =
+      await DatabaseTable.instance.getUserTypeId(userId);
+
+  if (userTypeId == null) {
+    throw Exception('User role not found');
+  }
+
+  // Admin & Manager - All active counters
+  if (userTypeId == 1 || userTypeId == 2) {
+    return await db.query(
+      'Counter',
+      where: 'Is_Active = ?',
+      whereArgs: [1],
+      orderBy: 'Counter_Name ASC',
+    );
+  }
+
+  // Branch Manager - Assigned active counters only
+  if (userTypeId == 3) {
+    return await db.rawQuery('''
+      SELECT C.Counter_Id, C.Counter_Name
+      FROM BM_Mapping BM
+      INNER JOIN Counter C
+        ON BM.Counter_Id = C.Counter_Id
+      WHERE BM.User_Id = ?
+      AND C.Is_Active = 1
+      ORDER BY C.Counter_Name ASC
+    ''', [userId]);
+  }
+
+  // User Counter - Single assigned counter
+  if (userTypeId == 4) {
+    final counterId =
+        await DatabaseTable.instance.getUserCounterId(userId);
+
+    if (counterId == null) return [];
+
+    return await db.query(
+      'Counter',
+      where: 'Counter_Id = ? AND Is_Active = ?',
+      whereArgs: [counterId, 1],
+    );
+  }
+
+  return [];
+}
 }
