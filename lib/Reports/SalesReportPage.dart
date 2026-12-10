@@ -22,6 +22,18 @@ class _SalesReportPageState extends State<SalesReportPage> {
   String selectedPaymentMode = 'All';
 
   List<String> paymentModes = ['All'];
+  //Manager Dropdown in Sales report
+  List<Map<String, dynamic>> managerList = [];
+  int? selectedManagerId;
+
+  //Branch Manager Dropdown in Sales report
+
+  List<Map<String, dynamic>> branchManagerList = [];
+  int? selectedBranchManagerId;
+
+  // Branch Manager - Counter Dropdown
+  List<Map<String, dynamic>> counterList = [];
+  int? selectedCounterId;
   @override
   void initState() {
     super.initState();
@@ -30,30 +42,47 @@ class _SalesReportPageState extends State<SalesReportPage> {
   }
 
   Future<void> getUserDetails() async {
-  final userType = await DatabaseTable.instance.getUserTypeId(
-    widget.userId,
-  );
+    final userType = await DatabaseTable.instance.getUserTypeId(widget.userId);
 
-  int? counter;
+    int? counter;
+    List<Map<String, dynamic>> managers = [];
+    List<Map<String, dynamic>> branchManagers = [];
+    List<Map<String, dynamic>> counters = [];
 
-  // Only normal User (Type 4) has single counter
-  if (userType == 4) {
-    counter = await DatabaseTable.instance.getUserCounterId(
-      widget.userId,
-    );
+    if (userType == 4) {
+      counter = await DatabaseTable.instance.getUserCounterId(widget.userId);
+    }
+
+    // Admin - Load all Managers
+    if (userType == 1) {
+      managers = await DatabaseTable.instance.getAllManagers();
+    }
+
+    // Manager - Load mapped Branch Managers
+    if (userType == 2) {
+      branchManagers = await DatabaseTable.instance.getManagerBranchManagers(
+        widget.userId,
+      );
+    }
+
+    // Branch Manager - Load mapped Counters
+    if (userType == 3) {
+      counters = await DatabaseTable.instance.getBranchManagerCounters(
+        widget.userId,
+      );
+    }
+
+    if (!mounted) return;
+
+    setState(() {
+      userTypeId = userType;
+      counterId = counter;
+      managerList = managers;
+      branchManagerList = branchManagers;
+      counterList = counters;
+    });
   }
 
-  if (!mounted) return;
-
-  setState(() {
-    userTypeId = userType;
-    counterId = counter;
-  });
-
-  debugPrint('Report User ID: ${widget.userId}');
-  debugPrint('Report User Type ID: $userTypeId');
-  debugPrint('Report Counter ID: $counterId');
-}
   // Load Payment Modes
   Future<void> getPaymentModes() async {
     final db = await DatabaseTable.instance.database;
@@ -132,6 +161,81 @@ class _SalesReportPageState extends State<SalesReportPage> {
     );
   }
 
+  Widget managerDropdown() {
+    return DropdownButtonFormField<int?>(
+      value: selectedManagerId,
+      decoration: const InputDecoration(
+        labelText: 'Select Manager',
+        border: OutlineInputBorder(),
+      ),
+      items: [
+        const DropdownMenuItem<int?>(value: null, child: Text('All Managers')),
+        ...managerList.map((manager) {
+          return DropdownMenuItem<int?>(
+            value: manager['User_Id'] as int,
+            child: Text(manager['User_Name'].toString()),
+          );
+        }),
+      ],
+      onChanged: (value) {
+        setState(() {
+          selectedManagerId = value;
+        });
+      },
+    );
+  }
+
+  Widget branchManagerDropdown() {
+    return DropdownButtonFormField<int?>(
+      value: selectedBranchManagerId,
+      decoration: const InputDecoration(
+        labelText: 'Select Branch Manager',
+        border: OutlineInputBorder(),
+      ),
+      items: [
+        const DropdownMenuItem<int?>(
+          value: null,
+          child: Text('All Branch Managers'),
+        ),
+        ...branchManagerList.map((manager) {
+          return DropdownMenuItem<int?>(
+            value: manager['User_Id'] as int,
+            child: Text(manager['User_Name'].toString()),
+          );
+        }),
+      ],
+      onChanged: (value) {
+        setState(() {
+          selectedBranchManagerId = value;
+        });
+      },
+    );
+  }
+
+  Widget counterDropdown() {
+    return DropdownButtonFormField<int?>(
+      value: selectedCounterId,
+      decoration: const InputDecoration(
+        labelText: 'Select Counter',
+        border: OutlineInputBorder(),
+      ),
+      items: [
+        const DropdownMenuItem<int?>(value: null, child: Text('All Counters')),
+        ...counterList.map((counter) {
+          return DropdownMenuItem<int?>(
+            value: counter['Counter_Id'] as int,
+            child: Text(counter['Counter_Name'].toString()),
+          );
+        }),
+      ],
+      onChanged: (value) {
+        setState(() {
+          selectedCounterId = value;
+        });
+      },
+    );
+  }
+
   // Payment Mode Dropdown
   Widget paymentModeDropdown() {
     return DropdownButtonFormField<String>(
@@ -155,7 +259,6 @@ class _SalesReportPageState extends State<SalesReportPage> {
       },
     );
   }
-
 
   // Main UI
   @override
@@ -201,6 +304,23 @@ class _SalesReportPageState extends State<SalesReportPage> {
             ),
 
             const SizedBox(height: 15),
+            // Admin - Manager Dropdown
+            if (userTypeId == 1) ...[
+              managerDropdown(),
+              const SizedBox(height: 15),
+            ],
+
+            // Manager - Branch Manager Dropdown
+            if (userTypeId == 2) ...[
+              branchManagerDropdown(),
+              const SizedBox(height: 15),
+            ],
+
+            // Branch Manager - Counter Dropdown
+            if (userTypeId == 3) ...[
+              counterDropdown(),
+              const SizedBox(height: 15),
+            ],
 
             // Payment Mode
             paymentModeDropdown(),
@@ -213,6 +333,9 @@ class _SalesReportPageState extends State<SalesReportPage> {
               toDate: toDate,
               selectedPaymentMode: selectedPaymentMode,
               userId: widget.userId,
+              selectedManagerId: selectedManagerId,
+              selectedBranchManagerId: selectedBranchManagerId,
+              selectedCounterId: selectedCounterId,
             ),
           ],
         ),

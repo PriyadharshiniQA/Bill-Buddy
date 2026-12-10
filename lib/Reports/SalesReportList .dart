@@ -1,4 +1,3 @@
-
 import 'package:billbuddy/DatabaseTable/database_table.dart';
 import 'package:billbuddy/UserManagement/User_Database.dart';
 import 'package:billbuddy/Reports/BillDetailPage.dart';
@@ -10,6 +9,9 @@ class SalesReportList extends StatefulWidget {
   final DateTime toDate;
   final String selectedPaymentMode;
   final int userId;
+  final int? selectedManagerId;
+  final int? selectedBranchManagerId;
+  final int? selectedCounterId;
 
   const SalesReportList({
     super.key,
@@ -17,6 +19,10 @@ class SalesReportList extends StatefulWidget {
     required this.toDate,
     required this.selectedPaymentMode,
     required this.userId,
+
+    this.selectedManagerId,
+    required this.selectedBranchManagerId,
+    required this.selectedCounterId,
   });
 
   @override
@@ -35,12 +41,29 @@ class _SalesReportListState extends State<SalesReportList> {
     super.initState();
 
     getSalesReport(
-      fromDate: DateTime.now(),
-      toDate: DateTime.now(),
-      paymentMode: 'All',
+      fromDate: widget.fromDate,
+      toDate: widget.toDate,
+      paymentMode: widget.selectedPaymentMode,
     );
   }
 
+  @override
+  void didUpdateWidget(covariant SalesReportList oldWidget) {
+    super.didUpdateWidget(oldWidget);
+
+    if (oldWidget.selectedManagerId != widget.selectedManagerId ||
+        oldWidget.selectedBranchManagerId != widget.selectedBranchManagerId ||
+        oldWidget.selectedCounterId != widget.selectedCounterId ||
+        oldWidget.fromDate != widget.fromDate ||
+        oldWidget.toDate != widget.toDate ||
+        oldWidget.selectedPaymentMode != widget.selectedPaymentMode) {
+      getSalesReport(
+        fromDate: widget.fromDate,
+        toDate: widget.toDate,
+        paymentMode: widget.selectedPaymentMode,
+      );
+    }
+  }
   // =========================================================
   // GET SALES REPORT - ROLE BASED COUNTER FILTER
   // =========================================================
@@ -56,11 +79,11 @@ class _SalesReportListState extends State<SalesReportList> {
 
     try {
       // Get Logged-in User Role
-      final userTypeId =
-          await DatabaseTable.instance.getUserTypeId(widget.userId);
+      final userTypeId = await DatabaseTable.instance.getUserTypeId(
+        widget.userId,
+      );
 
-      if (userTypeId == null ||
-          ![1, 2, 3, 4].contains(userTypeId)) {
+      if (userTypeId == null || ![1, 2, 3, 4].contains(userTypeId)) {
         throw Exception('Invalid user type');
       }
 
@@ -69,7 +92,58 @@ class _SalesReportListState extends State<SalesReportList> {
       // Get Accessible Counter IDs
       List<int> counterIds = [];
 
-      if (userTypeId != 1) {
+      if (userTypeId == 1) {
+        // ADMIN
+        if (widget.selectedManagerId != null) {
+          counterIds = await DatabaseTable.instance.getManagerCounterIds(
+            widget.selectedManagerId!,
+          );
+        } else {
+          counterIds = await DatabaseTable.instance.getAllManagerCounterIds();
+        }
+      } else if (userTypeId == 2) {
+        // MANAGER
+        // First get all counters accessible to this Manager
+
+        counterIds = await UserDatabase.getSalesReportCounterIds(
+          widget.userId,
+          userTypeId,
+        );
+
+        // Selected Counter
+        if (widget.selectedCounterId != null) {
+          counterIds = counterIds
+              .where((id) => id == widget.selectedCounterId)
+              .toList();
+        }
+
+        // If a Branch Manager is selected
+        if (widget.selectedBranchManagerId != null) {
+          // Get counters belonging to selected Branch Manager
+          final branchCounterIds = await UserDatabase.getSalesReportCounterIds(
+            widget.selectedBranchManagerId!,
+            3,
+          );
+
+          // Keep only counters accessible through selected Branch Manager
+          counterIds = counterIds
+              .where((id) => branchCounterIds.contains(id))
+              .toList();
+        }
+      } else if (userTypeId == 3) {
+        // BRANCH MANAGER
+        counterIds = await UserDatabase.getSalesReportCounterIds(
+          widget.userId,
+          userTypeId,
+        );
+
+        if (widget.selectedCounterId != null) {
+          counterIds = counterIds
+              .where((id) => id == widget.selectedCounterId)
+              .toList();
+        }
+      } else if (userTypeId == 4) {
+        // COUNTER USER
         counterIds = await UserDatabase.getSalesReportCounterIds(
           widget.userId,
           userTypeId,
@@ -77,11 +151,7 @@ class _SalesReportListState extends State<SalesReportList> {
       }
 
       // Start Date
-      final startDate = DateTime(
-        fromDate.year,
-        fromDate.month,
-        fromDate.day,
-      );
+      final startDate = DateTime(fromDate.year, fromDate.month, fromDate.day);
 
       // End Date
       final endDate = DateTime(
@@ -98,20 +168,19 @@ class _SalesReportListState extends State<SalesReportList> {
         endDate.toIso8601String(),
       ];
 
-      if (userTypeId != 1) {
-        if (counterIds.isEmpty) {
-          // No assigned counters - show no bills
-          counterCondition = 'AND 1 = 0';
-        } else {
-          final uniqueCounterIds = counterIds.toSet().toList();
+      if (counterIds.isEmpty) {
+        counterCondition = 'AND 1 = 0';
+      } else {
+        final uniqueCounterIds = counterIds.toSet().toList();
 
-          final placeholders =
-              List.filled(uniqueCounterIds.length, '?').join(',');
+        final placeholders = List.filled(
+          uniqueCounterIds.length,
+          '?',
+        ).join(',');
 
-          counterCondition = 'AND B.Counter_Id IN ($placeholders)';
+        counterCondition = 'AND B.Counter_Id IN ($placeholders)';
 
-          queryArgs.addAll(uniqueCounterIds);
-        }
+        queryArgs.addAll(uniqueCounterIds);
       }
 
       // Payment Mode Filter
@@ -123,8 +192,7 @@ class _SalesReportListState extends State<SalesReportList> {
       }
 
       // SQL Query
-      final result = await db.rawQuery(
-        '''
+      final result = await db.rawQuery('''
         SELECT
           B.Bill_Id,
           B.Bill_No,
@@ -147,9 +215,7 @@ class _SalesReportListState extends State<SalesReportList> {
           $paymentCondition
 
         ORDER BY B.Bill_Date DESC
-        ''',
-        queryArgs,
-      );
+        ''', queryArgs);
 
       if (!mounted) return;
 
@@ -157,10 +223,7 @@ class _SalesReportListState extends State<SalesReportList> {
       double amount = 0;
 
       for (final bill in result) {
-        amount += double.tryParse(
-              bill['Total_Amount'].toString(),
-            ) ??
-            0;
+        amount += double.tryParse(bill['Total_Amount'].toString()) ?? 0;
       }
 
       setState(() {
@@ -171,11 +234,8 @@ class _SalesReportListState extends State<SalesReportList> {
       debugPrint('Sales Report Error: $e');
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Sales Report Error: $e'),
-          ),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Sales Report Error: $e')));
       }
     } finally {
       if (mounted) {
@@ -234,20 +294,10 @@ class _SalesReportListState extends State<SalesReportList> {
 
           // Loading
           if (isLoading)
-            const Expanded(
-              child: Center(
-                child: CircularProgressIndicator(),
-              ),
-            )
-
+            const Expanded(child: Center(child: CircularProgressIndicator()))
           // No Bills
           else if (billHeaderList.isEmpty)
-            const Expanded(
-              child: Center(
-                child: Text('No Bills Found'),
-              ),
-            )
-
+            const Expanded(child: Center(child: Text('No Bills Found')))
           // Bill List
           else
             Expanded(
@@ -256,17 +306,12 @@ class _SalesReportListState extends State<SalesReportList> {
                 itemBuilder: (context, index) {
                   final bill = billHeaderList[index];
 
-                  final billNo =
-                      '${bill['Bill_Prefix']}${bill['Bill_Id']}';
+                  final billNo = '${bill['Bill_Prefix']}${bill['Bill_Id']}';
 
-                  final billDate = DateTime.parse(
-                    bill['Bill_Date'].toString(),
-                  );
+                  final billDate = DateTime.parse(bill['Bill_Date'].toString());
 
-                  final totalAmount = double.tryParse(
-                        bill['Total_Amount'].toString(),
-                      ) ??
-                      0;
+                  final totalAmount =
+                      double.tryParse(bill['Total_Amount'].toString()) ?? 0;
 
                   return Card(
                     margin: const EdgeInsets.only(bottom: 10),
@@ -280,8 +325,7 @@ class _SalesReportListState extends State<SalesReportList> {
                                 Navigator.push(
                                   context,
                                   MaterialPageRoute(
-                                    builder: (context) =>
-                                        BillDetailPage(
+                                    builder: (context) => BillDetailPage(
                                       billId: int.parse(
                                         bill['Bill_Id'].toString(),
                                       ),
@@ -318,10 +362,7 @@ class _SalesReportListState extends State<SalesReportList> {
                           children: [
                             Row(
                               children: [
-                                const Icon(
-                                  Icons.calendar_month,
-                                  size: 15,
-                                ),
+                                const Icon(Icons.calendar_month, size: 15),
                                 const SizedBox(width: 10),
                                 Text(
                                   '${billDate.day}-${billDate.month}-${billDate.year}',

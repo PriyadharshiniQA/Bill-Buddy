@@ -8,8 +8,17 @@ import 'payment_summary.dart';
 
 class HomePage extends StatefulWidget {
   final int userId;
+  final int? selectedManagerId;
+  final int? selectedBranchManagerId;
+  final int? selectedCounterId;
 
-  const HomePage({super.key, required this.userId});
+  const HomePage({
+    super.key,
+    required this.userId,
+    this.selectedManagerId,
+    this.selectedBranchManagerId,
+    this.selectedCounterId,
+  });
 
   @override
   State<HomePage> createState() => HomePageState();
@@ -31,67 +40,107 @@ class HomePageState extends State<HomePage> {
     loadUserRole();
   }
 
-  Future<void> loadDashboard() async {
-  try {
-    final userTypeId = await DatabaseTable.instance.getUserTypeId(
-      widget.userId,
-    );
+  @override
+  void didUpdateWidget(covariant HomePage oldWidget) {
+    super.didUpdateWidget(oldWidget);
 
-    debugPrint('Logged User ID: ${widget.userId}');
-    debugPrint('User Type ID: $userTypeId');
-
-    if (userTypeId == null || ![1, 2, 3, 4].contains(userTypeId)) {
-      throw Exception('Invalid user type: $userTypeId');
+    if (oldWidget.selectedManagerId != widget.selectedManagerId ||
+        oldWidget.selectedBranchManagerId != widget.selectedBranchManagerId ||
+        oldWidget.selectedCounterId != widget.selectedCounterId) {
+      loadDashboard();
     }
+  }
 
-    int? counterId;
-    List<int>? counterIds;
-
-    if (userTypeId == 3) {
-      counterIds = await DatabaseTable.instance
-          .getBranchManagerCounterIds(widget.userId);
-
-      debugPrint('Branch Manager Counter IDs: $counterIds');
-    } else if (userTypeId == 4) {
-      counterId = await DatabaseTable.instance.getUserCounterId(
+  Future<void> loadDashboard() async {
+    try {
+      debugPrint('Logged User ID: ${widget.userId}');
+      debugPrint('Selected Manager ID: ${widget.selectedManagerId}');
+      final userTypeId = await DatabaseTable.instance.getUserTypeId(
         widget.userId,
       );
 
-      debugPrint('User Counter ID: $counterId');
+      int? counterId;
+      List<int>? counterIds;
 
-      if (counterId == null) {
-        throw Exception('User counter not found');
+      // ADMIN
+      if (userTypeId == 1) {
+        if (widget.selectedManagerId != null) {
+          // Specific Manager
+          counterIds = await DatabaseTable.instance.getManagerCounterIds(
+            widget.selectedManagerId!,
+          );
+
+          debugPrint('Selected Manager: ${widget.selectedManagerId}');
+          debugPrint('Selected Manager Counters: $counterIds');
+        } else {
+          // All Managers
+          counterIds = await DatabaseTable.instance.getAllManagerCounterIds();
+
+          debugPrint('All Manager Counters: $counterIds');
+        }
       }
+      // Manager
+      else if (userTypeId == 2) {
+        if (widget.selectedBranchManagerId != null) {
+          // Selected Branch Manager - Only their counters
+          counterIds = await DatabaseTable.instance.getBranchManagerCounterIds(
+            widget.selectedBranchManagerId!,
+          );
+        } else {
+          // All Branch Managers under logged-in Manager
+          counterIds = await DatabaseTable.instance.getManagerCounterIds(
+            widget.userId,
+          );
+        }
+      }
+      // BRANCH MANAGER
+      else if (userTypeId == 3) {
+        if (widget.selectedCounterId != null) {
+          // Only Selected Counter
+          counterId = widget.selectedCounterId;
+        } else {
+          // All Mapped Counters
+          counterIds = await DatabaseTable.instance.getBranchManagerCounterIds(
+            widget.userId,
+          );
+        }
+      }
+      // COUNTER USER
+      else if (userTypeId == 4) {
+        counterId = await DatabaseTable.instance.getUserCounterId(
+          widget.userId,
+        );
+
+        if (counterId == null) {
+          throw Exception('User counter not found');
+        }
+      } else {
+        throw Exception('Invalid user type: $userTypeId');
+      }
+
+      final billData = await DatabaseTable.instance.getTodayDashboardSummary(
+        counterId: counterId,
+        counterIds: counterIds,
+      );
+
+      final paymentData = await DatabaseTable.instance.getTodayPaymentSummary(
+        counterId: counterId,
+        counterIds: counterIds,
+      );
+
+      if (!mounted) return;
+
+      setState(() {
+        totalBills = (billData['TotalBills'] as num).toInt();
+        totalAmount = (billData['TotalAmount'] as num).toDouble();
+        paymentSummary = paymentData;
+      });
+    } catch (e, stackTrace) {
+      debugPrint('Dashboard Error: $e');
+      debugPrint('Stack Trace: $stackTrace');
     }
-
-    final billData =
-        await DatabaseTable.instance.getTodayDashboardSummary(
-      counterId: counterId,
-      counterIds: counterIds,
-    );
-
-    debugPrint('Dashboard Bill Data: $billData');
-
-    final paymentData =
-        await DatabaseTable.instance.getTodayPaymentSummary(
-      counterId: counterId,
-      counterIds: counterIds,
-    );
-
-    debugPrint('Payment Summary Data: $paymentData');
-
-    if (!mounted) return;
-
-    setState(() {
-      totalBills = (billData['TotalBills'] as num).toInt();
-      totalAmount = (billData['TotalAmount'] as num).toDouble();
-      paymentSummary = paymentData;
-    });
-  } catch (e, stackTrace) {
-    debugPrint('Dashboard Error: $e');
-    debugPrint('Stack Trace: $stackTrace');
   }
-}
+
   Future<void> loadUserName() async {
     final db = await DatabaseTable.instance.database;
 

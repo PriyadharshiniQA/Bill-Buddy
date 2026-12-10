@@ -455,4 +455,94 @@ class DatabaseTable {
 
     return null;
   }
+
+  //getAllManagers
+  Future<List<Map<String,dynamic>>> getAllManagers()async{
+    final db = await database;
+    final result = await db.query('Users',
+    columns: [
+      'User_Id',
+      'User_Name',
+      'User_TypeId',
+    ],
+    where: 'User_TypeId=? And Is_Active=?',
+    whereArgs: [2,1],
+    orderBy: 'User_Name Asc',
+    );
+    return result;
+  }
+
+  Future<List<Map<String, dynamic>>> getManagerBranchManagers(
+  int managerId,
+) async {
+  final db = await database;
+
+  return await db.rawQuery('''
+    SELECT DISTINCT
+      U.User_Id,
+      U.User_Name
+    FROM Manager_Mapping MM
+    INNER JOIN BM_Mapping BM
+      ON MM.BM_Id = BM.BM_Id
+    INNER JOIN Users U
+      ON BM.User_Id = U.User_Id
+    WHERE MM.User_Id = ?
+      AND U.User_TypeId = 3
+      AND U.Is_Active = 1
+    ORDER BY U.User_Name
+  ''', [managerId]);
+}
+
+  Future<List<int>> getManagerCounterIds(int managerId) async {
+  final db = await database;
+   debugPrint('Fetching Manager ID: $managerId');
+
+  final result = await db.rawQuery(
+    '''
+    SELECT DISTINCT BM.Counter_Id
+    FROM Manager_Mapping MM
+    INNER JOIN BM_Mapping BM
+      ON MM.BM_Id = BM.BM_Id
+    WHERE MM.User_Id = ?
+    ''',
+    [managerId],
+  );
+
+  return result
+      .map((row) => row['Counter_Id'] as int)
+      .toList();
+}
+Future<List<int>> getAllManagerCounterIds() async {
+  final db = await database;
+
+  final result = await db.rawQuery(
+    '''
+    SELECT DISTINCT BM.Counter_Id
+    FROM Manager_Mapping MM
+    INNER JOIN BM_Mapping BM
+      ON MM.BM_Id = BM.BM_Id
+    '''
+  );
+
+  return result
+      .map((row) => row['Counter_Id'] as int)
+      .toList();
+}
+Future<List<Map<String, dynamic>>> getBranchManagerCounters(
+    int branchManagerId) async {
+  final db = await database;
+
+  return await db.rawQuery('''
+    SELECT
+      C.Counter_Id,
+      C.Counter_Name
+    FROM BM_Mapping BM
+    INNER JOIN Counter C
+      ON BM.Counter_Id = C.Counter_Id
+    WHERE BM.User_Id = ?
+      AND C.Is_Active = 1
+    ORDER BY C.Counter_Name
+  ''', [branchManagerId]);
+}
+
 }
