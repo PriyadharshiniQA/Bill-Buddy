@@ -179,6 +179,7 @@ class _NewBillpageState extends State<NewBillpage> {
           totalAmount: totalAmount,
           billNo: nextBillNo,
           counterId: selectedCounterId!,
+           userId: widget.userId,
         ),
       ),
     );

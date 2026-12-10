@@ -4,10 +4,12 @@ import 'package:google_fonts/google_fonts.dart';
 
 class PaymentSummary extends StatelessWidget {
   final List<Map<String, dynamic>> paymentSummary;
+  final Function(String) onPaymentTap;
 
   const PaymentSummary({
     super.key,
     required this.paymentSummary,
+    required this.onPaymentTap,
   });
 
   @override
@@ -37,19 +39,23 @@ class PaymentSummary extends StatelessWidget {
             final color =
                 isCash ? Colors.orange : Colors.deepPurple;
 
-            return Expanded(
-              child: Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: summaryCard(
-                  '$mode Bills: $count',
-                  '₹${amount.toStringAsFixed(2)}',
-                  isCash
-                      ? Icons.money
-                      : Icons.account_balance_wallet,
-                  color,
-                ),
-              ),
-            );
+           return Expanded(
+  child: Padding(
+    padding: const EdgeInsets.only(right: 8),
+    child: InkWell(
+      onTap: () => onPaymentTap(mode),
+      borderRadius: BorderRadius.circular(15),
+      child: summaryCard(
+        '$mode Bills: $count',
+        '₹${amount.toStringAsFixed(2)}',
+        isCash
+            ? Icons.money
+            : Icons.account_balance_wallet,
+        color,
+      ),
+    ),
+  ),
+);
           }).toList(),
         ),
       ],

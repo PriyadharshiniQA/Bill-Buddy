@@ -9,13 +9,16 @@ class ReviewBillpage extends StatefulWidget {
   final double totalAmount;
   final int billNo;
   final int counterId;
+  final int userId;
 
   const ReviewBillpage({
     super.key,
     required this.selectedItems,
     required this.totalAmount,
     required this.billNo,
-    required this.counterId
+    required this.counterId,
+    required this.userId
+    
   });
 
   @override
@@ -127,6 +130,8 @@ Future<void> editItemQuantity(Map<String, dynamic> item) async {
         billNo: widget.billNo,
         billModeId: billModeId,
         counterId: widget.counterId,
+        userId: widget.userId,
+        
       );
 
       if (!mounted) return;

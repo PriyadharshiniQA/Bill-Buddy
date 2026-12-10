@@ -103,19 +103,12 @@ class _SalesReportListState extends State<SalesReportList> {
         }
       } else if (userTypeId == 2) {
         // MANAGER
-        // First get all counters accessible to this Manager
 
+        // Get all counters accessible to this Manager
         counterIds = await UserDatabase.getSalesReportCounterIds(
           widget.userId,
           userTypeId,
         );
-
-        // Selected Counter
-        if (widget.selectedCounterId != null) {
-          counterIds = counterIds
-              .where((id) => id == widget.selectedCounterId)
-              .toList();
-        }
 
         // If a Branch Manager is selected
         if (widget.selectedBranchManagerId != null) {

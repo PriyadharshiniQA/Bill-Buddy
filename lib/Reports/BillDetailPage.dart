@@ -29,27 +29,53 @@ class _BillDetailPageState extends State<BillDetailPage> {
   Future<void> getBillDetails() async {
     try {
       final db = await DatabaseTable.instance.database;
+      final columns = await db.rawQuery("PRAGMA table_info(Bill_Header)");
+
+      debugPrint('Bill_Header Columns: $columns');
+      final userCheck = await db.rawQuery(
+        '''
+  SELECT Bill_Id, User_Id, Counter_Id
+  FROM Bill_Header
+  WHERE Bill_Id = ?
+  ''',
+        [widget.billId],
+      );
+
+      debugPrint('Bill User Details: $userCheck');
 
       // Get Bill Header and Payment Mode
       final headerResult = await db.rawQuery(
         '''
-        SELECT
-          B.Bill_Id,
-          B.Bill_No,
-          B.Total_Amount,
-          B.Bill_Date,
-          B.Counter_Id,
-      
-          M.Bill_Mode_Name,
-          M.Bill_Prefix
+  SELECT
+    B.Bill_Id,
+    B.Bill_No,
+    B.Total_Amount,
+    B.Bill_Date,
+    B.Counter_Id,
 
-        FROM Bill_Header B
+    U.User_Name,
+    UT.User_TypeName,
+    C.Counter_Name,
 
-        INNER JOIN Mode_of_Bill M
-        ON B.Bill_Mode_Id = M.Bill_Mode_Id
+    M.Bill_Mode_Name,
+    M.Bill_Prefix
 
-        WHERE B.Bill_Id = ?
-        ''',
+  FROM Bill_Header B
+
+  INNER JOIN Mode_of_Bill M
+    ON B.Bill_Mode_Id = M.Bill_Mode_Id
+
+  LEFT JOIN Users U
+    ON B.User_Id = U.User_Id
+
+  LEFT JOIN User_Type UT
+    ON U.User_TypeId = UT.User_TypeId
+
+  LEFT JOIN Counter C
+    ON B.Counter_Id = C.Counter_Id
+
+  WHERE B.Bill_Id = ?
+  ''',
         [widget.billId],
       );
 
@@ -191,8 +217,21 @@ class _BillDetailPageState extends State<BillDetailPage> {
 
                 const SizedBox(height: 12),
 
-                // Counter Id
-                billInfoRow('Counter Id', bill['Counter_Id'].toString()),
+                billInfoRow('User Name', bill['User_Name']?.toString() ?? '-'),
+
+                const SizedBox(height: 12),
+
+                billInfoRow(
+                  'User Role',
+                  bill['User_TypeName']?.toString() ?? '-',
+                ),
+
+                const SizedBox(height: 12),
+
+                billInfoRow(
+                  'Counter Name',
+                  bill['Counter_Name']?.toString() ?? '-',
+                ),
 
                 const SizedBox(height: 12),
 

@@ -260,8 +260,13 @@ class HomePageState extends State<HomePage> {
                         Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (context) =>
-                                SalesReportPage(userId: widget.userId),
+                            builder: (context) => SalesReportPage(
+                              userId: widget.userId,
+                              selectedManagerId: widget.selectedManagerId,
+                              selectedBranchManagerId:
+                                  widget.selectedBranchManagerId,
+                              selectedCounterId: widget.selectedCounterId,
+                            ),
                           ),
                         );
                       },
@@ -282,8 +287,13 @@ class HomePageState extends State<HomePage> {
                         Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (context) =>
-                                SalesReportPage(userId: widget.userId),
+                            builder: (context) => SalesReportPage(
+                              userId: widget.userId,
+                              selectedManagerId: widget.selectedManagerId,
+                              selectedBranchManagerId:
+                                  widget.selectedBranchManagerId,
+                              selectedCounterId: widget.selectedCounterId,
+                            ),
                           ),
                         );
                       },
@@ -304,8 +314,23 @@ class HomePageState extends State<HomePage> {
               const SizedBox(height: 20),
 
               // Payment Summary Separate File
-              PaymentSummary(paymentSummary: paymentSummary),
-            ],
+PaymentSummary(
+  paymentSummary: paymentSummary,
+  onPaymentTap: (mode) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => SalesReportPage(
+          userId: widget.userId,
+          selectedManagerId: widget.selectedManagerId,
+          selectedBranchManagerId: widget.selectedBranchManagerId,
+          selectedCounterId: widget.selectedCounterId,
+          initialPaymentMode: mode,
+        ),
+      ),
+    );
+  },
+),            ],
           ),
         ),
       ),

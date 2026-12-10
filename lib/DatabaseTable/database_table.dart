@@ -77,11 +77,18 @@ class DatabaseTable {
       return await ffi.databaseFactory.openDatabase(
         dbPath,
         options: mobile.OpenDatabaseOptions(
-          version: 1,
+          version: 2,
           onConfigure: (db) async {
             await db.execute('PRAGMA foreign_keys = ON');
           },
           onCreate: _createTables,
+          onUpgrade: (db, oldVersion, newVersion) async {
+            if (oldVersion < 2) {
+              await db.execute(
+                'ALTER TABLE Bill_Header ADD COLUMN User_Id INTEGER',
+              );
+            }
+          },
         ),
       );
     }
@@ -100,6 +107,13 @@ class DatabaseTable {
           await db.execute('PRAGMA foreign_keys = ON');
         },
         onCreate: _createTables,
+        onUpgrade: (db, oldVersion, newVersion) async {
+          if (oldVersion < 2) {
+            await db.execute(
+              'ALTER TABLE Bill_Header ADD COLUMN User_Id INTEGER',
+            );
+          }
+        },
       );
     }
   }
@@ -155,8 +169,6 @@ class DatabaseTable {
     
     )''');
 
-
-
     //User Table
     await db.execute('''Create Table Users(
       User_Id integer Primary Key AutoIncrement,
@@ -174,7 +186,7 @@ class DatabaseTable {
       
       )''');
 
-      // Branch Manager Mapping Table
+    // Branch Manager Mapping Table
     await db.execute('''Create Table BM_Mapping(
     BM_Id integer Primary Key AutoIncrement,
     User_Id integer not null,
@@ -187,8 +199,8 @@ class DatabaseTable {
      
      )''');
 
-     //Manager Mapping Table
-     await db.execute('''Create Table Manager_Mapping(
+    //Manager Mapping Table
+    await db.execute('''Create Table Manager_Mapping(
      MM_Id integer Primary key AutoIncrement,
      User_Id integer not null,
      BM_Id integer not null Unique,
@@ -212,6 +224,7 @@ class DatabaseTable {
         Customer_Name TEXT null,
 
         Contact_No TEXT null,
+        User_Id INTEGER NOT NULL,
 
         Total_Amount NUMERIC(10,2) NOT NULL,
 
@@ -224,7 +237,10 @@ class DatabaseTable {
         REFERENCES Mode_of_Bill(Bill_Mode_Id),
 
         Foreign key (Counter_Id)
-        references Counter(Counter_Id)
+        references Counter(Counter_Id),
+
+        FOREIGN KEY (User_Id)
+REFERENCES Users(User_Id)
 
       )
     ''');
@@ -333,29 +349,29 @@ class DatabaseTable {
   /*Get Today's Total Bills and Total Amount.COALESCE() - Purpose of coalesce , the sum result is having null means it stores 0
    . rawQuery is used to select the data*/
 
- Future<Map<String, dynamic>> getTodayDashboardSummary({
-  int? counterId,
-  List<int>? counterIds,
-}) async {
-  final db = await database;
+  Future<Map<String, dynamic>> getTodayDashboardSummary({
+    int? counterId,
+    List<int>? counterIds,
+  }) async {
+    final db = await database;
 
-  String counterCondition = '';
-  List<dynamic> args = [];
+    String counterCondition = '';
+    List<dynamic> args = [];
 
-  if (counterIds != null) {
-    if (counterIds.isEmpty) {
-      return {'TotalBills': 0, 'TotalAmount': 0};
+    if (counterIds != null) {
+      if (counterIds.isEmpty) {
+        return {'TotalBills': 0, 'TotalAmount': 0};
+      }
+
+      final placeholders = List.filled(counterIds.length, '?').join(',');
+      counterCondition = 'AND Counter_Id IN ($placeholders)';
+      args.addAll(counterIds);
+    } else if (counterId != null) {
+      counterCondition = 'AND Counter_Id = ?';
+      args.add(counterId);
     }
 
-    final placeholders = List.filled(counterIds.length, '?').join(',');
-    counterCondition = 'AND Counter_Id IN ($placeholders)';
-    args.addAll(counterIds);
-  } else if (counterId != null) {
-    counterCondition = 'AND Counter_Id = ?';
-    args.add(counterId);
-  }
-
-  final result = await db.rawQuery('''
+    final result = await db.rawQuery('''
     SELECT
       COUNT(Bill_Id) AS TotalBills,
       COALESCE(SUM(Total_Amount), 0) AS TotalAmount
@@ -364,31 +380,31 @@ class DatabaseTable {
     $counterCondition
   ''', args);
 
-  return result.first;
-}
+    return result.first;
+  }
   //Get Payment Summary
 
   Future<List<Map<String, dynamic>>> getTodayPaymentSummary({
-  int? counterId,
-  List<int>? counterIds,
-}) async {
-  final db = await database;
+    int? counterId,
+    List<int>? counterIds,
+  }) async {
+    final db = await database;
 
-  String counterCondition = '';
-  List<dynamic> args = [];
+    String counterCondition = '';
+    List<dynamic> args = [];
 
-  if (counterIds != null) {
-    if (counterIds.isEmpty) return [];
+    if (counterIds != null) {
+      if (counterIds.isEmpty) return [];
 
-    final placeholders = List.filled(counterIds.length, '?').join(',');
-    counterCondition = 'AND H.Counter_Id IN ($placeholders)';
-    args.addAll(counterIds);
-  } else if (counterId != null) {
-    counterCondition = 'AND H.Counter_Id = ?';
-    args.add(counterId);
-  }
+      final placeholders = List.filled(counterIds.length, '?').join(',');
+      counterCondition = 'AND H.Counter_Id IN ($placeholders)';
+      args.addAll(counterIds);
+    } else if (counterId != null) {
+      counterCondition = 'AND H.Counter_Id = ?';
+      args.add(counterId);
+    }
 
-  final result = await db.rawQuery('''
+    final result = await db.rawQuery('''
     SELECT
       M.Bill_Mode_Name AS PaymentMode,
       COUNT(H.Bill_Id) AS BillCount,
@@ -401,8 +417,8 @@ class DatabaseTable {
     GROUP BY M.Bill_Mode_Id, M.Bill_Mode_Name
   ''', args);
 
-  return result;
-}
+    return result;
+  }
 
   //Get User Counter ID
   Future<int?> getUserCounterId(int userId) async {
@@ -424,20 +440,20 @@ class DatabaseTable {
 
     return null;
   }
+
   //getBranchManagerCounterIds
   Future<List<int>> getBranchManagerCounterIds(int userId) async {
-  final db = await database;
+    final db = await database;
 
-  final result = await db.query(
-    'BM_Mapping',
-    columns: ['Counter_Id'],
-    where: 'User_Id = ?',
-    whereArgs: [userId],
-  );
+    final result = await db.query(
+      'BM_Mapping',
+      columns: ['Counter_Id'],
+      where: 'User_Id = ?',
+      whereArgs: [userId],
+    );
 
-  return result.map((row) => row['Counter_Id'] as int).toList();
-}
-
+    return result.map((row) => row['Counter_Id'] as int).toList();
+  }
 
   Future<int?> getUserTypeId(int userId) async {
     final db = await database;
@@ -457,27 +473,25 @@ class DatabaseTable {
   }
 
   //getAllManagers
-  Future<List<Map<String,dynamic>>> getAllManagers()async{
+  Future<List<Map<String, dynamic>>> getAllManagers() async {
     final db = await database;
-    final result = await db.query('Users',
-    columns: [
-      'User_Id',
-      'User_Name',
-      'User_TypeId',
-    ],
-    where: 'User_TypeId=? And Is_Active=?',
-    whereArgs: [2,1],
-    orderBy: 'User_Name Asc',
+    final result = await db.query(
+      'Users',
+      columns: ['User_Id', 'User_Name', 'User_TypeId'],
+      where: 'User_TypeId=? And Is_Active=?',
+      whereArgs: [2, 1],
+      orderBy: 'User_Name Asc',
     );
     return result;
   }
 
   Future<List<Map<String, dynamic>>> getManagerBranchManagers(
-  int managerId,
-) async {
-  final db = await database;
+    int managerId,
+  ) async {
+    final db = await database;
 
-  return await db.rawQuery('''
+    return await db.rawQuery(
+      '''
     SELECT DISTINCT
       U.User_Id,
       U.User_Name
@@ -490,49 +504,49 @@ class DatabaseTable {
       AND U.User_TypeId = 3
       AND U.Is_Active = 1
     ORDER BY U.User_Name
-  ''', [managerId]);
-}
+  ''',
+      [managerId],
+    );
+  }
 
   Future<List<int>> getManagerCounterIds(int managerId) async {
-  final db = await database;
-   debugPrint('Fetching Manager ID: $managerId');
+    final db = await database;
+    debugPrint('Fetching Manager ID: $managerId');
 
-  final result = await db.rawQuery(
-    '''
+    final result = await db.rawQuery(
+      '''
     SELECT DISTINCT BM.Counter_Id
     FROM Manager_Mapping MM
     INNER JOIN BM_Mapping BM
       ON MM.BM_Id = BM.BM_Id
     WHERE MM.User_Id = ?
     ''',
-    [managerId],
-  );
+      [managerId],
+    );
 
-  return result
-      .map((row) => row['Counter_Id'] as int)
-      .toList();
-}
-Future<List<int>> getAllManagerCounterIds() async {
-  final db = await database;
+    return result.map((row) => row['Counter_Id'] as int).toList();
+  }
 
-  final result = await db.rawQuery(
-    '''
+  Future<List<int>> getAllManagerCounterIds() async {
+    final db = await database;
+
+    final result = await db.rawQuery('''
     SELECT DISTINCT BM.Counter_Id
     FROM Manager_Mapping MM
     INNER JOIN BM_Mapping BM
       ON MM.BM_Id = BM.BM_Id
-    '''
-  );
+    ''');
 
-  return result
-      .map((row) => row['Counter_Id'] as int)
-      .toList();
-}
-Future<List<Map<String, dynamic>>> getBranchManagerCounters(
-    int branchManagerId) async {
-  final db = await database;
+    return result.map((row) => row['Counter_Id'] as int).toList();
+  }
 
-  return await db.rawQuery('''
+  Future<List<Map<String, dynamic>>> getBranchManagerCounters(
+    int branchManagerId,
+  ) async {
+    final db = await database;
+
+    return await db.rawQuery(
+      '''
     SELECT
       C.Counter_Id,
       C.Counter_Name
@@ -542,7 +556,8 @@ Future<List<Map<String, dynamic>>> getBranchManagerCounters(
     WHERE BM.User_Id = ?
       AND C.Is_Active = 1
     ORDER BY C.Counter_Name
-  ''', [branchManagerId]);
-}
-
+  ''',
+      [branchManagerId],
+    );
+  }
 }

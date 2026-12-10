@@ -5,8 +5,18 @@ import 'package:google_fonts/google_fonts.dart';
 
 class SalesReportPage extends StatefulWidget {
   final int userId;
-
-  const SalesReportPage({super.key, required this.userId});
+  final int? selectedManagerId;
+  final int? selectedBranchManagerId;
+  final int? selectedCounterId;
+  final String? initialPaymentMode;
+  const SalesReportPage({
+    super.key,
+    required this.userId,
+    this.selectedManagerId,
+    this.selectedBranchManagerId,
+    this.selectedCounterId,
+    this.initialPaymentMode,
+  });
 
   @override
   State<SalesReportPage> createState() => _SalesReportPageState();
@@ -34,12 +44,28 @@ class _SalesReportPageState extends State<SalesReportPage> {
   // Branch Manager - Counter Dropdown
   List<Map<String, dynamic>> counterList = [];
   int? selectedCounterId;
-  @override
-  void initState() {
-    super.initState();
-    getPaymentModes();
-    getUserDetails();
-  }
+ @override
+void initState() {
+  super.initState();
+
+  selectedManagerId = widget.selectedManagerId;
+  selectedBranchManagerId = widget.selectedBranchManagerId;
+  selectedCounterId = widget.selectedCounterId;
+
+  selectedPaymentMode =
+      widget.initialPaymentMode?.trim().isNotEmpty == true
+          ? widget.initialPaymentMode!.trim()
+          : 'All';
+
+  // First build-லேயே selected mode dropdown-ல் இருக்க வேண்டும்
+  paymentModes = [
+    'All',
+    if (selectedPaymentMode != 'All') selectedPaymentMode,
+  ];
+
+  getPaymentModes();
+  getUserDetails();
+}
 
   Future<void> getUserDetails() async {
     final userType = await DatabaseTable.instance.getUserTypeId(widget.userId);
@@ -83,26 +109,42 @@ class _SalesReportPageState extends State<SalesReportPage> {
     });
   }
 
-  // Load Payment Modes
-  Future<void> getPaymentModes() async {
-    final db = await DatabaseTable.instance.database;
+ Future<void> getPaymentModes() async {
+  final db = await DatabaseTable.instance.database;
 
-    final result = await db.query(
-      'Mode_of_Bill',
-      columns: ['Bill_Mode_Name'],
-      where: 'Is_Active = ?',
-      whereArgs: [1],
-    );
+  final result = await db.query(
+    'Mode_of_Bill',
+    columns: ['Bill_Mode_Name'],
+    where: 'Is_Active = ?',
+    whereArgs: [1],
+  );
 
-    if (!mounted) return;
+  if (!mounted) return;
 
-    setState(() {
-      paymentModes = [
-        'All',
-        ...result.map((item) => item['Bill_Mode_Name'].toString()),
-      ];
-    });
+  final allModes = [
+    'All',
+    ...result.map(
+      (item) => item['Bill_Mode_Name'].toString().trim(),
+    ),
+    selectedPaymentMode,
+  ];
+
+  // Remove duplicate values (case-insensitive)
+  final uniqueModes = <String>[];
+
+  for (final mode in allModes) {
+    if (mode.isNotEmpty &&
+        !uniqueModes.any(
+          (existing) => existing.toLowerCase() == mode.toLowerCase(),
+        )) {
+      uniqueModes.add(mode);
+    }
   }
+
+  setState(() {
+    paymentModes = uniqueModes;
+  });
+}
 
   // From Date
   Future<void> selectedFromDate() async {
