@@ -32,25 +32,35 @@ class _reportsPageState extends State<reportsPage> {
       ),
       body: Padding(
         padding: EdgeInsets.all(16),
-        child: ListTile(
-          leading: CircleAvatar(
-            radius: 20,
-            backgroundColor: const Color.fromARGB(255, 237, 237, 237),
-            child: const Icon(Icons.bar_chart, color: Colors.indigo, size: 25),
-          ),
-          title: const Text('Sales Report'),
-          trailing: const Icon(Icons.arrow_forward_ios, size: 16),
-          onTap: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (context) => SalesReportPage(
-                  userId: widget.userId,
-                  isSingleUser: widget.isSingleUser,
+        child: Column(
+          children: [
+            Card(
+              child: ListTile(
+                leading: CircleAvatar(
+                  radius: 20,
+                  backgroundColor: const Color.fromARGB(255, 237, 237, 237),
+                  child: const Icon(
+                    Icons.bar_chart,
+                    color: Colors.indigo,
+                    size: 25,
+                  ),
                 ),
+                title: const Text('Sales Report'),
+                trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => SalesReportPage(
+                        userId: widget.userId,
+                        isSingleUser: widget.isSingleUser,
+                      ),
+                    ),
+                  );
+                },
               ),
-            );
-          },
+            ),
+          ],
         ),
       ),
     );

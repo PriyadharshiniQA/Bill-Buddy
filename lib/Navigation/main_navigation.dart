@@ -205,7 +205,7 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
                   ),
                   ...managerList.map((manager) {
                     return DropdownMenuItem<int?>(
-                      value: manager['User_Id'] as int,
+                      value: manager['User_Id'] as int,  //this UserId is stored in selectedManagerId
                       child: Text(
                         manager['User_Name'].toString(),
                         style: const TextStyle(color: Colors.black),

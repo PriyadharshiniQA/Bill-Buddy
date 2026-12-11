@@ -276,9 +276,10 @@ class _SignUpPageState extends State<SignUpPage> {
       showMessage('Registration successful', Colors.green);
 
       // Navigate to Login Page
-      Navigator.pushReplacement(
+      Navigator.pushAndRemoveUntil(
         context,
         MaterialPageRoute(builder: (context) => const LoginPage()),
+        (route) => false,
       );
     } catch (e) {
       if (mounted) {

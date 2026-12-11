@@ -52,7 +52,7 @@ class _AddCounterState extends State<AddCounter> {
       );
 
       if (existingCounter.isNotEmpty) {
-        showMessage('Counter already exists!');
+        showMessage('Counter already exists!', isError: true);
         return;
       }
 
@@ -89,14 +89,14 @@ Navigator.pop(context, true);
   }
 
   // SNACKBAR
-  void showMessage(String message) {
+  void showMessage(String message, {bool isError = false}) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
           message,
-          style: GoogleFonts.poppins(),
+          style: GoogleFonts.poppins(color: Colors.white),
         ),
-        backgroundColor: Colors.red,
+        backgroundColor: isError ? Colors.red : Colors.green,
         behavior: SnackBarBehavior.floating,
       ),
     );

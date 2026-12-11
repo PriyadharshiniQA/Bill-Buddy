@@ -476,7 +476,7 @@ Future<List<Map<String, dynamic>>> getTodayPaymentSummary({
   }
 
   Future<int?> getUserTypeId(int userId) async {
-    final db = await database;
+    final db = await database; // Database Connection
 
     final result = await db.query(
       'Users',

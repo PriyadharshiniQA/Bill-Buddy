@@ -180,25 +180,25 @@ class _LoginPageState extends State<LoginPage> {
 
       body: Stack(
         children: [
-          // Back Button - Top Left
-          Positioned(
-            top: 15,
-            left: 15,
-            child: IconButton(
-              onPressed: () {
-                Navigator.pushAndRemoveUntil(
-                  context,
-                  MaterialPageRoute(builder: (context) => const UserMode()),
-                  (route) => false,
-                );
-              },
-              icon: const Icon(
-                Icons.arrow_back,
-                color: Colors.indigo,
-                size: 28,
-              ),
-            ),
-          ),
+          // // Back Button - Top Left
+          // Positioned(
+          //   top: 15,
+          //   left: 15,
+          //   child: IconButton(
+          //     onPressed: () {
+          //       Navigator.pushAndRemoveUntil(
+          //         context,
+          //         MaterialPageRoute(builder: (context) => const UserMode()),
+          //         (route) => false,
+          //       );
+          //     },
+          //     icon: const Icon(
+          //       Icons.arrow_back,
+          //       color: Colors.indigo,
+          //       size: 28,
+          //     ),
+          //   ),
+          // ),
 
           //  Login UI
           Center(

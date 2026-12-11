@@ -1,4 +1,3 @@
-
 import 'package:billbuddy/DatabaseTable/database_table.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -6,18 +5,14 @@ import 'package:google_fonts/google_fonts.dart';
 class EditCounterPage extends StatefulWidget {
   final int counterId;
 
-  const EditCounterPage({
-    super.key,
-    required this.counterId,
-  });
+  const EditCounterPage({super.key, required this.counterId});
 
   @override
   State<EditCounterPage> createState() => _EditCounterPageState();
 }
 
 class _EditCounterPageState extends State<EditCounterPage> {
-  final TextEditingController counterNameController =
-      TextEditingController();
+  final TextEditingController counterNameController = TextEditingController();
 
   bool isActive = true;
   bool isLoading = true;
@@ -42,8 +37,7 @@ class _EditCounterPageState extends State<EditCounterPage> {
     if (!mounted) return;
 
     if (result.isNotEmpty) {
-      counterNameController.text =
-          result.first['Counter_Name'].toString();
+      counterNameController.text = result.first['Counter_Name'].toString();
 
       isActive = result.first['Is_Active'] == 1;
     }
@@ -87,7 +81,12 @@ class _EditCounterPageState extends State<EditCounterPage> {
 
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Counter name already exists'),
+            backgroundColor: Colors.red,
+            behavior: SnackBarBehavior.floating,
+            content: Text(
+              'Counter name already exists',
+              style: TextStyle(color: Colors.white),
+            ),
           ),
         );
         return;
@@ -95,10 +94,7 @@ class _EditCounterPageState extends State<EditCounterPage> {
 
       await db.update(
         'Counter',
-        {
-          'Counter_Name': counterName,
-          'Is_Active': isActive ? 1 : 0,
-        },
+        {'Counter_Name': counterName, 'Is_Active': isActive ? 1 : 0},
         where: 'Counter_Id = ?',
         whereArgs: [widget.counterId],
       );
@@ -116,9 +112,8 @@ class _EditCounterPageState extends State<EditCounterPage> {
     } catch (e) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Update failed: $e')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Update failed: $e')));
     } finally {
       if (mounted) {
         setState(() {
@@ -141,9 +136,7 @@ class _EditCounterPageState extends State<EditCounterPage> {
       appBar: AppBar(
         title: Text(
           'Edit Counter',
-          style: GoogleFonts.poppins(
-            fontWeight: FontWeight.w600,
-          ),
+          style: GoogleFonts.poppins(fontWeight: FontWeight.w600),
         ),
         backgroundColor: const Color(0xFF3949AB),
         foregroundColor: Colors.white,
@@ -171,9 +164,7 @@ class _EditCounterPageState extends State<EditCounterPage> {
                   children: [
                     Text(
                       'Counter Name',
-                      style: GoogleFonts.poppins(
-                        fontWeight: FontWeight.w600,
-                      ),
+                      style: GoogleFonts.poppins(fontWeight: FontWeight.w600),
                     ),
 
                     const SizedBox(height: 8),
@@ -191,8 +182,7 @@ class _EditCounterPageState extends State<EditCounterPage> {
                     const SizedBox(height: 20),
 
                     Row(
-                      mainAxisAlignment:
-                          MainAxisAlignment.spaceBetween,
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
                           'Counter Status',
@@ -215,9 +205,7 @@ class _EditCounterPageState extends State<EditCounterPage> {
                     Text(
                       isActive ? 'Active' : 'Inactive',
                       style: GoogleFonts.poppins(
-                        color: isActive
-                            ? Colors.green
-                            : Colors.red,
+                        color: isActive ? Colors.green : Colors.red,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -230,8 +218,7 @@ class _EditCounterPageState extends State<EditCounterPage> {
                       child: ElevatedButton(
                         onPressed: isSaving ? null : updateCounter,
                         style: ElevatedButton.styleFrom(
-                          backgroundColor:
-                              const Color(0xFF3949AB),
+                          backgroundColor: const Color(0xFF3949AB),
                           foregroundColor: Colors.white,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(10),

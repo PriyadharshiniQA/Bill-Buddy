@@ -41,6 +41,7 @@ class _UserModeState extends State<UserMode> {
   // STEP 1: Load previously saved settings
   Future<void> loadSavedSettings() async {
     final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
 
     setState(() {
       selectedMode = prefs.getString(modeKey) ?? 'Single User';
@@ -314,22 +315,28 @@ class _UserModeState extends State<UserMode> {
         }
 
         // 6. Open Existing Database or Create New Database
-        await DatabaseTable.instance.database;
+        final db = await DatabaseTable.instance.database;
 
-        // 7. Save Settings
+        // 7. Check whether Admin registration is completed
+        final result = await db.rawQuery(
+          'SELECT COUNT(*) AS UserCount FROM Users',
+        );
+
+        final userCount = (result.first['UserCount'] as num?)?.toInt() ?? 0;
+        final bool isRegistered = userCount > 0;
+
+        // 8. Save Settings
         await saveSettings();
 
         if (!mounted) return;
 
-        //Navigate based on database status
-        if (databaseExists) {
-          // Existing Database → Login Page
+        // 9. Navigate based on registration status
+        if (isRegistered) {
           Navigator.pushReplacement(
             context,
             MaterialPageRoute(builder: (context) => const LoginPage()),
           );
         } else {
-          // New Database → Signup Page
           Navigator.push(
             context,
             MaterialPageRoute(builder: (context) => const SignUpPage()),
@@ -347,18 +354,54 @@ class _UserModeState extends State<UserMode> {
       }
     }
     // SINGLE USER
+    //   else {
+    //     // Reset Network Database Path
+    //     await DatabaseTable.instance.setNetworkDatabasePath(null);
+    //     await saveSettings();
+    //     if (!mounted) return;
+    //     Navigator.push(
+    //       context,
+    //       MaterialPageRoute(builder: (context) => const LoginPage()),
+    //     );
+    //   }
+    // SINGLE USER
     else {
-      // Reset Network Database Path
-      await DatabaseTable.instance.setNetworkDatabasePath(null);
+      try {
+        await DatabaseTable.instance.setNetworkDatabasePath(null);
 
-      await saveSettings();
+        final db = await DatabaseTable.instance.database;
 
-      if (!mounted) return;
+        final result = await db.rawQuery(
+          'SELECT COUNT(*) AS UserCount FROM Users',
+        );
 
-      Navigator.push(
-        context,
-        MaterialPageRoute(builder: (context) => const LoginPage()),
-      );
+        final userCount = (result.first['UserCount'] as num?)?.toInt() ?? 0;
+
+        await saveSettings();
+
+        if (!mounted) return;
+
+        if (userCount > 0) {
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(builder: (context) => const LoginPage()),
+          );
+        } else {
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (context) => const SignUpPage()),
+          );
+        }
+      } catch (e) {
+        if (!mounted) return;
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Database Error: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
     }
   }
 }
