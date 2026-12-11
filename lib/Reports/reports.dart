@@ -4,8 +4,13 @@ import 'package:google_fonts/google_fonts.dart';
 
 class reportsPage extends StatefulWidget {
   final int userId;
+  final bool isSingleUser;
 
-  const reportsPage({super.key, required this.userId});
+  const reportsPage({
+    super.key,
+    required this.userId,
+    required this.isSingleUser,
+  });
 
   @override
   State<reportsPage> createState() => _reportsPageState();
@@ -39,8 +44,10 @@ class _reportsPageState extends State<reportsPage> {
             Navigator.push(
               context,
               MaterialPageRoute(
-                builder: (context) =>
-    SalesReportPage(userId: widget.userId),
+                builder: (context) => SalesReportPage(
+                  userId: widget.userId,
+                  isSingleUser: widget.isSingleUser,
+                ),
               ),
             );
           },

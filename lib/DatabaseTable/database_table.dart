@@ -77,18 +77,18 @@ class DatabaseTable {
       return await ffi.databaseFactory.openDatabase(
         dbPath,
         options: mobile.OpenDatabaseOptions(
-          version: 2,
+          version: 1,
           onConfigure: (db) async {
             await db.execute('PRAGMA foreign_keys = ON');
           },
           onCreate: _createTables,
-          onUpgrade: (db, oldVersion, newVersion) async {
-            if (oldVersion < 2) {
-              await db.execute(
-                'ALTER TABLE Bill_Header ADD COLUMN User_Id INTEGER',
-              );
-            }
-          },
+          // onUpgrade: (db, oldVersion, newVersion) async {
+          //   if (oldVersion < 2) {
+          //     await db.execute(
+          //       'ALTER TABLE Bill_Header ADD COLUMN User_Id INTEGER',
+          //     );
+          //   }
+          // },
         ),
       );
     }
@@ -107,13 +107,13 @@ class DatabaseTable {
           await db.execute('PRAGMA foreign_keys = ON');
         },
         onCreate: _createTables,
-        onUpgrade: (db, oldVersion, newVersion) async {
-          if (oldVersion < 2) {
-            await db.execute(
-              'ALTER TABLE Bill_Header ADD COLUMN User_Id INTEGER',
-            );
-          }
-        },
+        // onUpgrade: (db, oldVersion, newVersion) async {
+        //   if (oldVersion < 2) {
+        //     await db.execute(
+        //       'ALTER TABLE Bill_Header ADD COLUMN User_Id INTEGER',
+        //     );
+        //   }
+        // },
       );
     }
   }
@@ -231,7 +231,7 @@ class DatabaseTable {
         Bill_Date TEXT  NOT NULL,
 
         Bill_Mode_Id INTEGER NOT NULL,
-        Counter_Id integer not null,
+        Counter_Id integer null,
 
         FOREIGN KEY (Bill_Mode_Id)
         REFERENCES Mode_of_Bill(Bill_Mode_Id),
@@ -349,29 +349,38 @@ REFERENCES Users(User_Id)
   /*Get Today's Total Bills and Total Amount.COALESCE() - Purpose of coalesce , the sum result is having null means it stores 0
    . rawQuery is used to select the data*/
 
-  Future<Map<String, dynamic>> getTodayDashboardSummary({
-    int? counterId,
-    List<int>? counterIds,
-  }) async {
-    final db = await database;
+  
+Future<Map<String, dynamic>> getTodayDashboardSummary({
+  int? counterId,
+  List<int>? counterIds,
+  int? userId,
+  bool isSingleUser = false,
+}) async {
+  final db = await database;
 
-    String counterCondition = '';
-    List<dynamic> args = [];
+  String counterCondition = '';
+  List<dynamic> args = [];
 
-    if (counterIds != null) {
-      if (counterIds.isEmpty) {
-        return {'TotalBills': 0, 'TotalAmount': 0};
-      }
-
-      final placeholders = List.filled(counterIds.length, '?').join(',');
-      counterCondition = 'AND Counter_Id IN ($placeholders)';
-      args.addAll(counterIds);
-    } else if (counterId != null) {
-      counterCondition = 'AND Counter_Id = ?';
-      args.add(counterId);
+  // SINGLE USER: Filter using User_Id
+  if (isSingleUser && userId != null) {
+    counterCondition = 'AND User_Id = ?';
+    args.add(userId);
+  }
+  // MULTI USER: Existing counter filtering
+  else if (counterIds != null) {
+    if (counterIds.isEmpty) {
+      return {'TotalBills': 0, 'TotalAmount': 0};
     }
 
-    final result = await db.rawQuery('''
+    final placeholders = List.filled(counterIds.length, '?').join(',');
+    counterCondition = 'AND Counter_Id IN ($placeholders)';
+    args.addAll(counterIds);
+  } else if (counterId != null) {
+    counterCondition = 'AND Counter_Id = ?';
+    args.add(counterId);
+  }
+
+  final result = await db.rawQuery('''
     SELECT
       COUNT(Bill_Id) AS TotalBills,
       COALESCE(SUM(Total_Amount), 0) AS TotalAmount
@@ -380,31 +389,41 @@ REFERENCES Users(User_Id)
     $counterCondition
   ''', args);
 
-    return result.first;
-  }
+  return result.first;
+}
+
   //Get Payment Summary
 
-  Future<List<Map<String, dynamic>>> getTodayPaymentSummary({
-    int? counterId,
-    List<int>? counterIds,
-  }) async {
-    final db = await database;
+  
+Future<List<Map<String, dynamic>>> getTodayPaymentSummary({
+  int? counterId,
+  List<int>? counterIds,
+  int? userId,
+  bool isSingleUser = false,
+}) async {
+  final db = await database;
 
-    String counterCondition = '';
-    List<dynamic> args = [];
+  String counterCondition = '';
+  List<dynamic> args = [];
 
-    if (counterIds != null) {
-      if (counterIds.isEmpty) return [];
+  // SINGLE USER: Filter using User_Id
+  if (isSingleUser && userId != null) {
+    counterCondition = 'AND H.User_Id = ?';
+    args.add(userId);
+  }
+  // MULTI USER: Existing counter filtering
+  else if (counterIds != null) {
+    if (counterIds.isEmpty) return [];
 
-      final placeholders = List.filled(counterIds.length, '?').join(',');
-      counterCondition = 'AND H.Counter_Id IN ($placeholders)';
-      args.addAll(counterIds);
-    } else if (counterId != null) {
-      counterCondition = 'AND H.Counter_Id = ?';
-      args.add(counterId);
-    }
+    final placeholders = List.filled(counterIds.length, '?').join(',');
+    counterCondition = 'AND H.Counter_Id IN ($placeholders)';
+    args.addAll(counterIds);
+  } else if (counterId != null) {
+    counterCondition = 'AND H.Counter_Id = ?';
+    args.add(counterId);
+  }
 
-    final result = await db.rawQuery('''
+  final result = await db.rawQuery('''
     SELECT
       M.Bill_Mode_Name AS PaymentMode,
       COUNT(H.Bill_Id) AS BillCount,
@@ -417,8 +436,9 @@ REFERENCES Users(User_Id)
     GROUP BY M.Bill_Mode_Id, M.Bill_Mode_Name
   ''', args);
 
-    return result;
-  }
+  return result;
+}
+
 
   //Get User Counter ID
   Future<int?> getUserCounterId(int userId) async {

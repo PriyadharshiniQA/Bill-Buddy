@@ -6,8 +6,13 @@ import 'package:google_fonts/google_fonts.dart';
 
 class NewBillpage extends StatefulWidget {
   final int userId;
+  final bool isSingleUser;
 
-  const NewBillpage({super.key, required this.userId});
+  const NewBillpage({
+    super.key,
+    required this.userId,
+    required this.isSingleUser,
+  });
 
   @override
   State<NewBillpage> createState() => _NewBillpageState();
@@ -41,6 +46,18 @@ class _NewBillpageState extends State<NewBillpage> {
   }
 
   Future<void> _loadCounters() async {
+    // Single User - Counter loading not required
+    if (widget.isSingleUser) {
+      if (!mounted) return;
+
+      setState(() {
+        isCounterLoading = false;
+        selectedCounterId = null;
+      });
+      return;
+    }
+
+    // Multi User - Load assigned counters
     try {
       final result = await service.getAvailableCounters(widget.userId);
 
@@ -49,7 +66,6 @@ class _NewBillpageState extends State<NewBillpage> {
       setState(() {
         availableCounters = result;
 
-        // Automatically select when only one counter exists
         if (result.length == 1) {
           selectedCounterId = result.first['Counter_Id'] as int;
         }
@@ -144,7 +160,7 @@ class _NewBillpageState extends State<NewBillpage> {
   double get totalAmount => service.getTotalAmount(itemList, itemQuantities);
 
   Future<void> _reviewBill() async {
-    if (selectedCounterId == null) {
+    if (!widget.isSingleUser && selectedCounterId == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Please select a counter'),
@@ -178,8 +194,8 @@ class _NewBillpageState extends State<NewBillpage> {
           selectedItems: selectedItems,
           totalAmount: totalAmount,
           billNo: nextBillNo,
-          counterId: selectedCounterId!,
-           userId: widget.userId,
+          counterId: selectedCounterId,
+          userId: widget.userId,
         ),
       ),
     );
@@ -259,39 +275,39 @@ class _NewBillpageState extends State<NewBillpage> {
         child: Column(
           children: [
             // Counter Dropdown
-            if (isCounterLoading)
-              const CircularProgressIndicator()
-            else if (availableCounters.isEmpty)
-              const Text(
-                'No active counter assigned to this user',
-                style: TextStyle(color: Colors.red),
-              )
-            else
-              DropdownButtonFormField<int>(
-                
-                initialValue: selectedCounterId,
-                decoration: InputDecoration(
-                  labelText: 'Select Counter',
-                  prefixIcon: const Icon(Icons.store),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                    
+            // Counter Dropdown - Multi User only
+            if (!widget.isSingleUser) ...[
+              if (isCounterLoading)
+                const CircularProgressIndicator()
+              else if (availableCounters.isEmpty)
+                const Text(
+                  'No active counter assigned to this user',
+                  style: TextStyle(color: Colors.red),
+                )
+              else
+                DropdownButtonFormField<int>(
+                  initialValue: selectedCounterId,
+                  decoration: InputDecoration(
+                    labelText: 'Select Counter',
+                    prefixIcon: const Icon(Icons.store),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                   ),
+                  items: availableCounters.map((counter) {
+                    return DropdownMenuItem<int>(
+                      value: counter['Counter_Id'] as int,
+                      child: Text(counter['Counter_Name'].toString()),
+                    );
+                  }).toList(),
+                  onChanged: (value) {
+                    setState(() {
+                      selectedCounterId = value;
+                    });
+                  },
                 ),
-                items: availableCounters.map((counter) {
-                  return DropdownMenuItem<int>(
-                    value: counter['Counter_Id'] as int,
-                    child: Text(counter['Counter_Name'].toString()),
-                  );
-                }).toList(),
-                onChanged: (value) {
-                  setState(() {
-                    selectedCounterId = value;
-                  });
-                },
-              ),
-
-            const SizedBox(height: 15),
+              const SizedBox(height: 15),
+            ],
 
             Expanded(
               child: NewBillList(
@@ -348,8 +364,8 @@ class _NewBillpageState extends State<NewBillpage> {
                 ElevatedButton(
                   onPressed:
                       totalQuantity == 0 ||
-                          selectedCounterId == null ||
-                          isCounterLoading
+                          (!widget.isSingleUser &&
+                              (selectedCounterId == null || isCounterLoading))
                       ? null
                       : _reviewBill,
                   child: const Text('Review Bill'),

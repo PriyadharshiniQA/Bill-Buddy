@@ -8,7 +8,7 @@ class ReviewBillpage extends StatefulWidget {
   final List<Map<String, dynamic>> selectedItems;
   final double totalAmount;
   final int billNo;
-  final int counterId;
+  final int? counterId;
   final int userId;
 
   const ReviewBillpage({
@@ -16,7 +16,7 @@ class ReviewBillpage extends StatefulWidget {
     required this.selectedItems,
     required this.totalAmount,
     required this.billNo,
-    required this.counterId,
+     this.counterId,
     required this.userId
     
   });

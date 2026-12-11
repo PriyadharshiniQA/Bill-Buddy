@@ -26,11 +26,32 @@ class _LoginPageState extends State<LoginPage> {
 
   bool isPasswordVisible = false;
   String userMode = '';
+  bool hasAdminAccount = false;
+  bool isCheckingAccount = true;
 
   @override
   void initState() {
     super.initState();
     loadUserMode();
+    checkAdminAccount();
+  }
+
+  Future<void> checkAdminAccount() async {
+    final db = await DatabaseTable.instance.database;
+
+    final result = await db.rawQuery('''
+    SELECT COUNT(*) AS TotalUsers
+    FROM Users
+    WHERE User_TypeId = 1
+    AND Is_Active = 1
+    ''');
+
+    if (!mounted) return;
+
+    setState(() {
+      hasAdminAccount = (result.first['TotalUsers'] as int) > 0;
+      isCheckingAccount = false;
+    });
   }
 
   Future<void> loadUserMode() async {
@@ -114,6 +135,7 @@ class _LoginPageState extends State<LoginPage> {
               builder: (context) => MainNavigationPage(
                 counterName: counterName ?? 'No Counter',
                 userId: userId,
+                isSingleUser: userMode == 'Single User',
               ),
             ),
             (route) => false,
@@ -334,7 +356,9 @@ class _LoginPageState extends State<LoginPage> {
                     const SizedBox(height: 20),
 
                     // Sign Up Navigation
-                    if (userMode == 'Single User') ...[
+                    if (userMode == 'Single User' &&
+                        !isCheckingAccount &&
+                        !hasAdminAccount) ...[
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [

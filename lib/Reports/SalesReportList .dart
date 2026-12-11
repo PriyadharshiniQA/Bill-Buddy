@@ -12,6 +12,7 @@ class SalesReportList extends StatefulWidget {
   final int? selectedManagerId;
   final int? selectedBranchManagerId;
   final int? selectedCounterId;
+  final bool isSingleUser;
 
   const SalesReportList({
     super.key,
@@ -19,6 +20,7 @@ class SalesReportList extends StatefulWidget {
     required this.toDate,
     required this.selectedPaymentMode,
     required this.userId,
+    required this.isSingleUser,
 
     this.selectedManagerId,
     required this.selectedBranchManagerId,
@@ -51,7 +53,8 @@ class _SalesReportListState extends State<SalesReportList> {
   void didUpdateWidget(covariant SalesReportList oldWidget) {
     super.didUpdateWidget(oldWidget);
 
-    if (oldWidget.selectedManagerId != widget.selectedManagerId ||
+    if (oldWidget.isSingleUser != widget.isSingleUser ||
+        oldWidget.selectedManagerId != widget.selectedManagerId ||
         oldWidget.selectedBranchManagerId != widget.selectedBranchManagerId ||
         oldWidget.selectedCounterId != widget.selectedCounterId ||
         oldWidget.fromDate != widget.fromDate ||
@@ -68,115 +71,287 @@ class _SalesReportListState extends State<SalesReportList> {
   // GET SALES REPORT - ROLE BASED COUNTER FILTER
   // =========================================================
 
+  // Future<void> getSalesReport({
+  //   required DateTime fromDate,
+  //   required DateTime toDate,
+  //   required String paymentMode,
+  // }) async {
+  //   setState(() {
+  //     isLoading = true;
+  //   });
+
+  //   try {
+  //     // Get Logged-in User Role
+  //     final userTypeId = await DatabaseTable.instance.getUserTypeId(
+  //       widget.userId,
+  //     );
+
+  //     if (userTypeId == null || ![1, 2, 3, 4].contains(userTypeId)) {
+  //       throw Exception('Invalid user type');
+  //     }
+
+  //     final db = await DatabaseTable.instance.database;
+
+  //     // Get Accessible Counter IDs
+  //     List<int> counterIds = [];
+
+  //     if (userTypeId == 1) {
+  //       // ADMIN
+  //       if (widget.selectedManagerId != null) {
+  //         counterIds = await DatabaseTable.instance.getManagerCounterIds(
+  //           widget.selectedManagerId!,
+  //         );
+  //       } else {
+  //         counterIds = await DatabaseTable.instance.getAllManagerCounterIds();
+  //       }
+  //     } else if (userTypeId == 2) {
+  //       // MANAGER
+
+  //       // Get all counters accessible to this Manager
+  //       counterIds = await UserDatabase.getSalesReportCounterIds(
+  //         widget.userId,
+  //         userTypeId,
+  //       );
+
+  //       // If a Branch Manager is selected
+  //       if (widget.selectedBranchManagerId != null) {
+  //         // Get counters belonging to selected Branch Manager
+  //         final branchCounterIds = await UserDatabase.getSalesReportCounterIds(
+  //           widget.selectedBranchManagerId!,
+  //           3,
+  //         );
+
+  //         // Keep only counters accessible through selected Branch Manager
+  //         counterIds = counterIds
+  //             .where((id) => branchCounterIds.contains(id))
+  //             .toList();
+  //       }
+  //     } else if (userTypeId == 3) {
+  //       // BRANCH MANAGER
+  //       counterIds = await UserDatabase.getSalesReportCounterIds(
+  //         widget.userId,
+  //         userTypeId,
+  //       );
+
+  //       if (widget.selectedCounterId != null) {
+  //         counterIds = counterIds
+  //             .where((id) => id == widget.selectedCounterId)
+  //             .toList();
+  //       }
+  //     } else if (userTypeId == 4) {
+  //       // COUNTER USER
+  //       counterIds = await UserDatabase.getSalesReportCounterIds(
+  //         widget.userId,
+  //         userTypeId,
+  //       );
+  //     }
+
+  //     // Start Date
+  //     final startDate = DateTime(fromDate.year, fromDate.month, fromDate.day);
+
+  //     // End Date
+  //     final endDate = DateTime(
+  //       toDate.year,
+  //       toDate.month,
+  //       toDate.day,
+  //     ).add(const Duration(days: 1));
+
+  //     // Counter Filter
+  //     String counterCondition = '';
+
+  //     final List<dynamic> queryArgs = [
+  //       startDate.toIso8601String(),
+  //       endDate.toIso8601String(),
+  //     ];
+
+  //     if (counterIds.isEmpty) {
+  //       counterCondition = 'AND 1 = 0';
+  //     } else {
+  //       final uniqueCounterIds = counterIds.toSet().toList();
+
+  //       final placeholders = List.filled(
+  //         uniqueCounterIds.length,
+  //         '?',
+  //       ).join(',');
+
+  //       counterCondition = 'AND B.Counter_Id IN ($placeholders)';
+
+  //       queryArgs.addAll(uniqueCounterIds);
+  //     }
+
+  //     // Payment Mode Filter
+  //     String paymentCondition = '';
+
+  //     if (paymentMode != 'All') {
+  //       paymentCondition = 'AND M.Bill_Mode_Name = ?';
+  //       queryArgs.add(paymentMode);
+  //     }
+
+  //     // SQL Query
+  //     final result = await db.rawQuery('''
+  //       SELECT
+  //         B.Bill_Id,
+  //         B.Bill_No,
+  //         B.Total_Amount,
+  //         B.Bill_Date,
+  //         B.Bill_Mode_Id,
+  //         M.Bill_Mode_Name,
+  //         M.Bill_Prefix
+
+  //       FROM Bill_Header B
+
+  //       INNER JOIN Mode_of_Bill M
+  //         ON B.Bill_Mode_Id = M.Bill_Mode_Id
+
+  //       WHERE B.Bill_Date >= ?
+  //         AND B.Bill_Date < ?
+
+  //         $counterCondition
+
+  //         $paymentCondition
+
+  //       ORDER BY B.Bill_Date DESC
+  //       ''', queryArgs);
+
+  //     if (!mounted) return;
+
+  //     // Calculate Total Sales Amount
+  //     double amount = 0;
+
+  //     for (final bill in result) {
+  //       amount += double.tryParse(bill['Total_Amount'].toString()) ?? 0;
+  //     }
+
+  //     setState(() {
+  //       billHeaderList = result;
+  //       totalSalesAmount = amount;
+  //     });
+  //   } catch (e) {
+  //     debugPrint('Sales Report Error: $e');
+
+  //     if (mounted) {
+  //       ScaffoldMessenger.of(context)
+  //           .showSnackBar(SnackBar(content: Text('Sales Report Error: $e')));
+  //     }
+  //   } finally {
+  //     if (mounted) {
+  //       setState(() {
+  //         isLoading = false;
+  //       });
+  //     }
+  //   }
+  // }
+
   Future<void> getSalesReport({
     required DateTime fromDate,
     required DateTime toDate,
     required String paymentMode,
   }) async {
-    setState(() {
-      isLoading = true;
-    });
+    if (mounted) {
+      setState(() {
+        isLoading = true;
+      });
+    }
 
     try {
-      // Get Logged-in User Role
-      final userTypeId = await DatabaseTable.instance.getUserTypeId(
-        widget.userId,
-      );
-
-      if (userTypeId == null || ![1, 2, 3, 4].contains(userTypeId)) {
-        throw Exception('Invalid user type');
-      }
-
       final db = await DatabaseTable.instance.database;
 
-      // Get Accessible Counter IDs
-      List<int> counterIds = [];
-
-      if (userTypeId == 1) {
-        // ADMIN
-        if (widget.selectedManagerId != null) {
-          counterIds = await DatabaseTable.instance.getManagerCounterIds(
-            widget.selectedManagerId!,
-          );
-        } else {
-          counterIds = await DatabaseTable.instance.getAllManagerCounterIds();
-        }
-      } else if (userTypeId == 2) {
-        // MANAGER
-
-        // Get all counters accessible to this Manager
-        counterIds = await UserDatabase.getSalesReportCounterIds(
-          widget.userId,
-          userTypeId,
-        );
-
-        // If a Branch Manager is selected
-        if (widget.selectedBranchManagerId != null) {
-          // Get counters belonging to selected Branch Manager
-          final branchCounterIds = await UserDatabase.getSalesReportCounterIds(
-            widget.selectedBranchManagerId!,
-            3,
-          );
-
-          // Keep only counters accessible through selected Branch Manager
-          counterIds = counterIds
-              .where((id) => branchCounterIds.contains(id))
-              .toList();
-        }
-      } else if (userTypeId == 3) {
-        // BRANCH MANAGER
-        counterIds = await UserDatabase.getSalesReportCounterIds(
-          widget.userId,
-          userTypeId,
-        );
-
-        if (widget.selectedCounterId != null) {
-          counterIds = counterIds
-              .where((id) => id == widget.selectedCounterId)
-              .toList();
-        }
-      } else if (userTypeId == 4) {
-        // COUNTER USER
-        counterIds = await UserDatabase.getSalesReportCounterIds(
-          widget.userId,
-          userTypeId,
-        );
-      }
-
-      // Start Date
+      // Date Filter
       final startDate = DateTime(fromDate.year, fromDate.month, fromDate.day);
 
-      // End Date
       final endDate = DateTime(
         toDate.year,
         toDate.month,
         toDate.day,
       ).add(const Duration(days: 1));
 
-      // Counter Filter
       String counterCondition = '';
-
       final List<dynamic> queryArgs = [
         startDate.toIso8601String(),
         endDate.toIso8601String(),
       ];
 
-      if (counterIds.isEmpty) {
-        counterCondition = 'AND 1 = 0';
-      } else {
-        final uniqueCounterIds = counterIds.toSet().toList();
+      // SINGLE USER
+      if (widget.isSingleUser) {
+        counterCondition = 'AND B.User_Id = ?';
+        queryArgs.add(widget.userId);
+      }
+      // MULTI USER - EXISTING ROLE BASED FILTER
+      else {
+        final userTypeId = await DatabaseTable.instance.getUserTypeId(
+          widget.userId,
+        );
 
-        final placeholders = List.filled(
-          uniqueCounterIds.length,
-          '?',
-        ).join(',');
+        if (userTypeId == null || ![1, 2, 3, 4].contains(userTypeId)) {
+          throw Exception('Invalid user type');
+        }
 
-        counterCondition = 'AND B.Counter_Id IN ($placeholders)';
+        List<int> counterIds = [];
 
-        queryArgs.addAll(uniqueCounterIds);
+        if (userTypeId == 1) {
+          // ADMIN
+          if (widget.selectedManagerId != null) {
+            counterIds = await DatabaseTable.instance.getManagerCounterIds(
+              widget.selectedManagerId!,
+            );
+          } else {
+            counterIds = await DatabaseTable.instance.getAllManagerCounterIds();
+          }
+        } else if (userTypeId == 2) {
+          // MANAGER
+          counterIds = await UserDatabase.getSalesReportCounterIds(
+            widget.userId,
+            userTypeId,
+          );
+
+          if (widget.selectedBranchManagerId != null) {
+            final branchCounterIds =
+                await UserDatabase.getSalesReportCounterIds(
+                  widget.selectedBranchManagerId!,
+                  3,
+                );
+
+            counterIds = counterIds
+                .where((id) => branchCounterIds.contains(id))
+                .toList();
+          }
+        } else if (userTypeId == 3) {
+          // BRANCH MANAGER
+          counterIds = await UserDatabase.getSalesReportCounterIds(
+            widget.userId,
+            userTypeId,
+          );
+
+          if (widget.selectedCounterId != null) {
+            counterIds = counterIds
+                .where((id) => id == widget.selectedCounterId)
+                .toList();
+          }
+        } else if (userTypeId == 4) {
+          // COUNTER USER
+          counterIds = await UserDatabase.getSalesReportCounterIds(
+            widget.userId,
+            userTypeId,
+          );
+        }
+
+        if (counterIds.isEmpty) {
+          counterCondition = 'AND 1 = 0';
+        } else {
+          final uniqueCounterIds = counterIds.toSet().toList();
+
+          final placeholders = List.filled(
+            uniqueCounterIds.length,
+            '?',
+          ).join(',');
+
+          counterCondition = 'AND B.Counter_Id IN ($placeholders)';
+
+          queryArgs.addAll(uniqueCounterIds);
+        }
       }
 
-      // Payment Mode Filter
+      // PAYMENT MODE FILTER
       String paymentCondition = '';
 
       if (paymentMode != 'All') {
@@ -184,35 +359,34 @@ class _SalesReportListState extends State<SalesReportList> {
         queryArgs.add(paymentMode);
       }
 
-      // SQL Query
+      // SQL QUERY
       final result = await db.rawQuery('''
-        SELECT
-          B.Bill_Id,
-          B.Bill_No,
-          B.Total_Amount,
-          B.Bill_Date,
-          B.Bill_Mode_Id,
-          M.Bill_Mode_Name,
-          M.Bill_Prefix
+      SELECT
+        B.Bill_Id,
+        B.Bill_No,
+        B.Total_Amount,
+        B.Bill_Date,
+        B.Bill_Mode_Id,
+        M.Bill_Mode_Name,
+        M.Bill_Prefix
 
-        FROM Bill_Header B
+      FROM Bill_Header B
 
-        INNER JOIN Mode_of_Bill M
-          ON B.Bill_Mode_Id = M.Bill_Mode_Id
+      INNER JOIN Mode_of_Bill M
+        ON B.Bill_Mode_Id = M.Bill_Mode_Id
 
-        WHERE B.Bill_Date >= ?
-          AND B.Bill_Date < ?
+      WHERE B.Bill_Date >= ?
+        AND B.Bill_Date < ?
 
-          $counterCondition
+        $counterCondition
 
-          $paymentCondition
+        $paymentCondition
 
-        ORDER BY B.Bill_Date DESC
-        ''', queryArgs);
+      ORDER BY B.Bill_Date DESC
+    ''', queryArgs);
 
       if (!mounted) return;
 
-      // Calculate Total Sales Amount
       double amount = 0;
 
       for (final bill in result) {
@@ -223,8 +397,12 @@ class _SalesReportListState extends State<SalesReportList> {
         billHeaderList = result;
         totalSalesAmount = amount;
       });
-    } catch (e) {
+
+      debugPrint('Sales Report Bills: ${result.length}');
+      debugPrint('Sales Report Amount: $totalSalesAmount');
+    } catch (e, stackTrace) {
       debugPrint('Sales Report Error: $e');
+      debugPrint('Stack Trace: $stackTrace');
 
       if (mounted) {
         ScaffoldMessenger.of(context)

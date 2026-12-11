@@ -10,11 +10,13 @@ import 'package:flutter/material.dart';
 class MainNavigationPage extends StatefulWidget {
   final String counterName;
   final int userId;
+  final bool isSingleUser;
 
   const MainNavigationPage({
     super.key,
     required this.counterName,
     required this.userId,
+    required this.isSingleUser,
   });
 
   @override
@@ -45,9 +47,13 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
     return userTypeId == 1 || userTypeId == 2 || userTypeId == 3;
   }
 
-  // New Bill Permission
+  //new bill permission
   bool get canCreateBill {
-    return userTypeId != 1 && userTypeId != 2;
+    if (widget.isSingleUser) {
+      return userTypeId == 1; // Single User Admin
+    }
+
+    return userTypeId == 3 || userTypeId == 4;
   }
 
   @override
@@ -56,41 +62,93 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
     loadCounterId();
   }
 
-  Future<void> loadCounterId() async {
-    final typeId = await DatabaseTable.instance.getUserTypeId(widget.userId);
+  // Future<void> loadCounterId() async {
+  //   final typeId = await DatabaseTable.instance.getUserTypeId(widget.userId);
 
+  //   int? id;
+
+  //   //Admin - Load All Managers
+  //   if (typeId == 1) {
+  //     managerList = await DatabaseTable.instance.getAllManagers();
+  //   }
+
+  //   // Manager - Load Mapped Branch Managers
+  //   if (typeId == 2) {
+  //     branchManagerList = await DatabaseTable.instance.getManagerBranchManagers(
+  //       widget.userId,
+  //     );
+  //   }
+
+  //   // Branch Manager - Load Mapped Counters
+  //   if (typeId == 3) {
+  //     branchCounterList = await DatabaseTable.instance.getBranchManagerCounters(
+  //       widget.userId,
+  //     );
+  //   }
+
+  //   // User Counter - Single Counter
+  //   if (typeId == 4) {
+  //     id = await DatabaseTable.instance.getUserCounterId(widget.userId);
+
+  //     if (id == null) {
+  //       debugPrint('User Counter ID not found');
+  //     }
+  //   }
+
+  //   // Branch Manager - Multiple Counters
+  //   // Admin & Manager - Counter ID not required
+
+  //   if (!mounted) return;
+
+  //   setState(() {
+  //     counterId = id;
+  //     userTypeId = typeId;
+  //     selectedIndex = 0;
+  //     isLoading = false;
+  //   });
+
+  //   debugPrint('Logged User ID: ${widget.userId}');
+  //   debugPrint('Logged Counter ID: $counterId');
+  //   debugPrint('Logged User Type ID: $userTypeId');
+  // }
+
+  Future<void> loadCounterId() async {
+    int? typeId;
     int? id;
 
-    //Admin - Load All Managers
-    if (typeId == 1) {
-      managerList = await DatabaseTable.instance.getAllManagers();
-    }
+    // SINGLE USER
+    if (!widget.isSingleUser) {
+      typeId = await DatabaseTable.instance.getUserTypeId(widget.userId);
 
-    // Manager - Load Mapped Branch Managers
-    if (typeId == 2) {
-      branchManagerList = await DatabaseTable.instance.getManagerBranchManagers(
-        widget.userId,
-      );
-    }
-
-    // Branch Manager - Load Mapped Counters
-    if (typeId == 3) {
-      branchCounterList = await DatabaseTable.instance.getBranchManagerCounters(
-        widget.userId,
-      );
-    }
-
-    // User Counter - Single Counter
-    if (typeId == 4) {
-      id = await DatabaseTable.instance.getUserCounterId(widget.userId);
-
-      if (id == null) {
-        debugPrint('User Counter ID not found');
+      // Admin
+      if (typeId == 1) {
+        managerList = await DatabaseTable.instance.getAllManagers();
       }
-    }
 
-    // Branch Manager - Multiple Counters
-    // Admin & Manager - Counter ID not required
+      // Manager
+      if (typeId == 2) {
+        branchManagerList = await DatabaseTable.instance
+            .getManagerBranchManagers(widget.userId);
+      }
+
+      // Branch Manager
+      if (typeId == 3) {
+        branchCounterList = await DatabaseTable.instance
+            .getBranchManagerCounters(widget.userId);
+      }
+
+      // User Counter
+      if (typeId == 4) {
+        id = await DatabaseTable.instance.getUserCounterId(widget.userId);
+
+        if (id == null) {
+          debugPrint('User Counter ID not found');
+        }
+      }
+    } else {
+      // Single User
+      typeId = 1;
+    }
 
     if (!mounted) return;
 
@@ -116,7 +174,7 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
 
         actions: [
           // Admin - Manager Dropdown
-          if (userTypeId == 1)
+          if (!widget.isSingleUser && userTypeId == 1)
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10),
               margin: const EdgeInsets.symmetric(vertical: 5),
@@ -164,7 +222,7 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
             ),
 
           // Manager - Branch Manager Dropdown
-          if (userTypeId == 2)
+          if (!widget.isSingleUser && userTypeId == 2)
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10),
               margin: const EdgeInsets.symmetric(vertical: 5),
@@ -214,7 +272,7 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
               ),
             ),
           // Branch Manager - Counter Dropdown
-          if (userTypeId == 3)
+          if (!widget.isSingleUser && userTypeId == 3)
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10),
               margin: const EdgeInsets.symmetric(vertical: 5),
@@ -264,7 +322,7 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
           //Padding - Space inside the box
           //Margin - Space outside the box
           // Show Counter Name only for Counter User
-          if (userTypeId == 4)
+          if (!widget.isSingleUser && userTypeId == 4)
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               margin: const EdgeInsets.symmetric(vertical: 10),
@@ -340,6 +398,7 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
       return HomePage(
         key: const ValueKey('HomePage'),
         userId: widget.userId,
+        isSingleUser: widget.isSingleUser,
         selectedManagerId: selectedManagerId,
         selectedBranchManagerId: selectedBranchManagerId,
         selectedCounterId: selectedCounterId,
@@ -350,14 +409,22 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
       index++;
 
       if (selectedIndex == index) {
-        return NewBillpage(key: UniqueKey(), userId: widget.userId);
+        return NewBillpage(
+          key: UniqueKey(),
+          userId: widget.userId,
+          isSingleUser: widget.isSingleUser,
+        );
       }
     }
 
     index++;
 
     if (selectedIndex == index) {
-      return reportsPage(key: UniqueKey(), userId: widget.userId);
+     return reportsPage(
+  key: UniqueKey(),
+  userId: widget.userId,
+  isSingleUser: widget.isSingleUser,
+);
     }
 
     if (canAccessMasterSettings) {
@@ -372,7 +439,10 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
       key: UniqueKey(),
 
       userId: widget.userId,
+      isSingleUser: widget.isSingleUser,
       selectedManagerId: selectedManagerId,
+      selectedBranchManagerId: selectedBranchManagerId,
+      selectedCounterId: selectedCounterId,
     );
   }
 }

@@ -8,6 +8,7 @@ import 'payment_summary.dart';
 
 class HomePage extends StatefulWidget {
   final int userId;
+  final bool isSingleUser;
   final int? selectedManagerId;
   final int? selectedBranchManagerId;
   final int? selectedCounterId;
@@ -15,6 +16,7 @@ class HomePage extends StatefulWidget {
   const HomePage({
     super.key,
     required this.userId,
+    required this.isSingleUser,
     this.selectedManagerId,
     this.selectedBranchManagerId,
     this.selectedCounterId,
@@ -44,7 +46,8 @@ class HomePageState extends State<HomePage> {
   void didUpdateWidget(covariant HomePage oldWidget) {
     super.didUpdateWidget(oldWidget);
 
-    if (oldWidget.selectedManagerId != widget.selectedManagerId ||
+    if (oldWidget.isSingleUser != widget.isSingleUser ||
+        oldWidget.selectedManagerId != widget.selectedManagerId ||
         oldWidget.selectedBranchManagerId != widget.selectedBranchManagerId ||
         oldWidget.selectedCounterId != widget.selectedCounterId) {
       loadDashboard();
@@ -54,78 +57,77 @@ class HomePageState extends State<HomePage> {
   Future<void> loadDashboard() async {
     try {
       debugPrint('Logged User ID: ${widget.userId}');
-      debugPrint('Selected Manager ID: ${widget.selectedManagerId}');
-      final userTypeId = await DatabaseTable.instance.getUserTypeId(
-        widget.userId,
-      );
+      debugPrint('Is Single User: ${widget.isSingleUser}');
 
       int? counterId;
       List<int>? counterIds;
+      int? userTypeId;
 
-      // ADMIN
-      if (userTypeId == 1) {
-        if (widget.selectedManagerId != null) {
-          // Specific Manager
-          counterIds = await DatabaseTable.instance.getManagerCounterIds(
-            widget.selectedManagerId!,
-          );
-
-          debugPrint('Selected Manager: ${widget.selectedManagerId}');
-          debugPrint('Selected Manager Counters: $counterIds');
-        } else {
-          // All Managers
-          counterIds = await DatabaseTable.instance.getAllManagerCounterIds();
-
-          debugPrint('All Manager Counters: $counterIds');
-        }
+      // SINGLE USER
+      if (widget.isSingleUser) {
+        debugPrint('Single User Dashboard: ${widget.userId}');
       }
-      // Manager
-      else if (userTypeId == 2) {
-        if (widget.selectedBranchManagerId != null) {
-          // Selected Branch Manager - Only their counters
-          counterIds = await DatabaseTable.instance.getBranchManagerCounterIds(
-            widget.selectedBranchManagerId!,
-          );
-        } else {
-          // All Branch Managers under logged-in Manager
-          counterIds = await DatabaseTable.instance.getManagerCounterIds(
+      // MULTI USER
+      else {
+        userTypeId = await DatabaseTable.instance.getUserTypeId(widget.userId);
+
+        // ADMIN
+        if (userTypeId == 1) {
+          if (widget.selectedManagerId != null) {
+            counterIds = await DatabaseTable.instance.getManagerCounterIds(
+              widget.selectedManagerId!,
+            );
+          } else {
+            counterIds = await DatabaseTable.instance.getAllManagerCounterIds();
+          }
+        }
+        // MANAGER
+        else if (userTypeId == 2) {
+          if (widget.selectedBranchManagerId != null) {
+            counterIds = await DatabaseTable.instance
+                .getBranchManagerCounterIds(widget.selectedBranchManagerId!);
+          } else {
+            counterIds = await DatabaseTable.instance.getManagerCounterIds(
+              widget.userId,
+            );
+          }
+        }
+        // BRANCH MANAGER
+        else if (userTypeId == 3) {
+          if (widget.selectedCounterId != null) {
+            counterId = widget.selectedCounterId;
+          } else {
+            counterIds = await DatabaseTable.instance
+                .getBranchManagerCounterIds(widget.userId);
+          }
+        }
+        // COUNTER USER
+        else if (userTypeId == 4) {
+          counterId = await DatabaseTable.instance.getUserCounterId(
             widget.userId,
           );
-        }
-      }
-      // BRANCH MANAGER
-      else if (userTypeId == 3) {
-        if (widget.selectedCounterId != null) {
-          // Only Selected Counter
-          counterId = widget.selectedCounterId;
+
+          if (counterId == null) {
+            throw Exception('User counter not found');
+          }
         } else {
-          // All Mapped Counters
-          counterIds = await DatabaseTable.instance.getBranchManagerCounterIds(
-            widget.userId,
-          );
+          throw Exception('Invalid user type: $userTypeId');
         }
       }
-      // COUNTER USER
-      else if (userTypeId == 4) {
-        counterId = await DatabaseTable.instance.getUserCounterId(
-          widget.userId,
-        );
 
-        if (counterId == null) {
-          throw Exception('User counter not found');
-        }
-      } else {
-        throw Exception('Invalid user type: $userTypeId');
-      }
-
+      // IMPORTANT: These queries must be OUTSIDE the else block.
       final billData = await DatabaseTable.instance.getTodayDashboardSummary(
         counterId: counterId,
         counterIds: counterIds,
+        userId: widget.userId,
+        isSingleUser: widget.isSingleUser,
       );
 
       final paymentData = await DatabaseTable.instance.getTodayPaymentSummary(
         counterId: counterId,
         counterIds: counterIds,
+        userId: widget.userId,
+        isSingleUser: widget.isSingleUser,
       );
 
       if (!mounted) return;
@@ -135,6 +137,9 @@ class HomePageState extends State<HomePage> {
         totalAmount = (billData['TotalAmount'] as num).toDouble();
         paymentSummary = paymentData;
       });
+
+      debugPrint('Total Bills: $totalBills');
+      debugPrint('Total Amount: $totalAmount');
     } catch (e, stackTrace) {
       debugPrint('Dashboard Error: $e');
       debugPrint('Stack Trace: $stackTrace');
@@ -262,6 +267,7 @@ class HomePageState extends State<HomePage> {
                           MaterialPageRoute(
                             builder: (context) => SalesReportPage(
                               userId: widget.userId,
+                              isSingleUser: widget.isSingleUser,
                               selectedManagerId: widget.selectedManagerId,
                               selectedBranchManagerId:
                                   widget.selectedBranchManagerId,
@@ -289,6 +295,7 @@ class HomePageState extends State<HomePage> {
                           MaterialPageRoute(
                             builder: (context) => SalesReportPage(
                               userId: widget.userId,
+                              isSingleUser: widget.isSingleUser,
                               selectedManagerId: widget.selectedManagerId,
                               selectedBranchManagerId:
                                   widget.selectedBranchManagerId,
@@ -314,23 +321,25 @@ class HomePageState extends State<HomePage> {
               const SizedBox(height: 20),
 
               // Payment Summary Separate File
-PaymentSummary(
-  paymentSummary: paymentSummary,
-  onPaymentTap: (mode) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => SalesReportPage(
-          userId: widget.userId,
-          selectedManagerId: widget.selectedManagerId,
-          selectedBranchManagerId: widget.selectedBranchManagerId,
-          selectedCounterId: widget.selectedCounterId,
-          initialPaymentMode: mode,
-        ),
-      ),
-    );
-  },
-),            ],
+              PaymentSummary(
+                paymentSummary: paymentSummary,
+                onPaymentTap: (mode) {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => SalesReportPage(
+                        userId: widget.userId,
+                        isSingleUser: widget.isSingleUser,
+                        selectedManagerId: widget.selectedManagerId,
+                        selectedBranchManagerId: widget.selectedBranchManagerId,
+                        selectedCounterId: widget.selectedCounterId,
+                        initialPaymentMode: mode,
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ],
           ),
         ),
       ),

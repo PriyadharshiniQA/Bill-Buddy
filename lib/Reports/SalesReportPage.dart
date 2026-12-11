@@ -9,6 +9,7 @@ class SalesReportPage extends StatefulWidget {
   final int? selectedBranchManagerId;
   final int? selectedCounterId;
   final String? initialPaymentMode;
+  final bool isSingleUser;
   const SalesReportPage({
     super.key,
     required this.userId,
@@ -16,6 +17,7 @@ class SalesReportPage extends StatefulWidget {
     this.selectedBranchManagerId,
     this.selectedCounterId,
     this.initialPaymentMode,
+    required this.isSingleUser,
   });
 
   @override
@@ -44,58 +46,102 @@ class _SalesReportPageState extends State<SalesReportPage> {
   // Branch Manager - Counter Dropdown
   List<Map<String, dynamic>> counterList = [];
   int? selectedCounterId;
- @override
-void initState() {
-  super.initState();
+  @override
+  void initState() {
+    super.initState();
 
-  selectedManagerId = widget.selectedManagerId;
-  selectedBranchManagerId = widget.selectedBranchManagerId;
-  selectedCounterId = widget.selectedCounterId;
+    selectedManagerId = widget.selectedManagerId;
+    selectedBranchManagerId = widget.selectedBranchManagerId;
+    selectedCounterId = widget.selectedCounterId;
 
-  selectedPaymentMode =
-      widget.initialPaymentMode?.trim().isNotEmpty == true
-          ? widget.initialPaymentMode!.trim()
-          : 'All';
+    selectedPaymentMode = widget.initialPaymentMode?.trim().isNotEmpty == true
+        ? widget.initialPaymentMode!.trim()
+        : 'All';
 
-  // First build-லேயே selected mode dropdown-ல் இருக்க வேண்டும்
-  paymentModes = [
-    'All',
-    if (selectedPaymentMode != 'All') selectedPaymentMode,
-  ];
+    // First build-லேயே selected mode dropdown-ல் இருக்க வேண்டும்
+    paymentModes = [
+      'All',
+      if (selectedPaymentMode != 'All') selectedPaymentMode,
+    ];
 
-  getPaymentModes();
-  getUserDetails();
-}
+    getPaymentModes();
+    getUserDetails();
+  }
+
+  // Future<void> getUserDetails() async {
+  //   final userType = await DatabaseTable.instance.getUserTypeId(widget.userId);
+
+  //   int? counter;
+  //   List<Map<String, dynamic>> managers = [];
+  //   List<Map<String, dynamic>> branchManagers = [];
+  //   List<Map<String, dynamic>> counters = [];
+
+  //   if (userType == 4) {
+  //     counter = await DatabaseTable.instance.getUserCounterId(widget.userId);
+  //   }
+
+  //   // Admin - Load all Managers
+  //   if (userType == 1) {
+  //     managers = await DatabaseTable.instance.getAllManagers();
+  //   }
+
+  //   // Manager - Load mapped Branch Managers
+  //   if (userType == 2) {
+  //     branchManagers = await DatabaseTable.instance.getManagerBranchManagers(
+  //       widget.userId,
+  //     );
+  //   }
+
+  //   // Branch Manager - Load mapped Counters
+  //   if (userType == 3) {
+  //     counters = await DatabaseTable.instance.getBranchManagerCounters(
+  //       widget.userId,
+  //     );
+  //   }
+
+  //   if (!mounted) return;
+
+  //   setState(() {
+  //     userTypeId = userType;
+  //     counterId = counter;
+  //     managerList = managers;
+  //     branchManagerList = branchManagers;
+  //     counterList = counters;
+  //   });
+  // }
 
   Future<void> getUserDetails() async {
-    final userType = await DatabaseTable.instance.getUserTypeId(widget.userId);
-
+    int? userType;
     int? counter;
     List<Map<String, dynamic>> managers = [];
     List<Map<String, dynamic>> branchManagers = [];
     List<Map<String, dynamic>> counters = [];
 
-    if (userType == 4) {
-      counter = await DatabaseTable.instance.getUserCounterId(widget.userId);
-    }
+    if (widget.isSingleUser) {
+      // Single User - no counter mapping needed
+      userType = 1;
+    } else {
+      userType = await DatabaseTable.instance.getUserTypeId(widget.userId);
 
-    // Admin - Load all Managers
-    if (userType == 1) {
-      managers = await DatabaseTable.instance.getAllManagers();
-    }
+      if (userType == 4) {
+        counter = await DatabaseTable.instance.getUserCounterId(widget.userId);
+      }
 
-    // Manager - Load mapped Branch Managers
-    if (userType == 2) {
-      branchManagers = await DatabaseTable.instance.getManagerBranchManagers(
-        widget.userId,
-      );
-    }
+      if (userType == 1) {
+        managers = await DatabaseTable.instance.getAllManagers();
+      }
 
-    // Branch Manager - Load mapped Counters
-    if (userType == 3) {
-      counters = await DatabaseTable.instance.getBranchManagerCounters(
-        widget.userId,
-      );
+      if (userType == 2) {
+        branchManagers = await DatabaseTable.instance.getManagerBranchManagers(
+          widget.userId,
+        );
+      }
+
+      if (userType == 3) {
+        counters = await DatabaseTable.instance.getBranchManagerCounters(
+          widget.userId,
+        );
+      }
     }
 
     if (!mounted) return;
@@ -109,42 +155,40 @@ void initState() {
     });
   }
 
- Future<void> getPaymentModes() async {
-  final db = await DatabaseTable.instance.database;
+  Future<void> getPaymentModes() async {
+    final db = await DatabaseTable.instance.database;
 
-  final result = await db.query(
-    'Mode_of_Bill',
-    columns: ['Bill_Mode_Name'],
-    where: 'Is_Active = ?',
-    whereArgs: [1],
-  );
+    final result = await db.query(
+      'Mode_of_Bill',
+      columns: ['Bill_Mode_Name'],
+      where: 'Is_Active = ?',
+      whereArgs: [1],
+    );
 
-  if (!mounted) return;
+    if (!mounted) return;
 
-  final allModes = [
-    'All',
-    ...result.map(
-      (item) => item['Bill_Mode_Name'].toString().trim(),
-    ),
-    selectedPaymentMode,
-  ];
+    final allModes = [
+      'All',
+      ...result.map((item) => item['Bill_Mode_Name'].toString().trim()),
+      selectedPaymentMode,
+    ];
 
-  // Remove duplicate values (case-insensitive)
-  final uniqueModes = <String>[];
+    // Remove duplicate values (case-insensitive)
+    final uniqueModes = <String>[];
 
-  for (final mode in allModes) {
-    if (mode.isNotEmpty &&
-        !uniqueModes.any(
-          (existing) => existing.toLowerCase() == mode.toLowerCase(),
-        )) {
-      uniqueModes.add(mode);
+    for (final mode in allModes) {
+      if (mode.isNotEmpty &&
+          !uniqueModes.any(
+            (existing) => existing.toLowerCase() == mode.toLowerCase(),
+          )) {
+        uniqueModes.add(mode);
+      }
     }
-  }
 
-  setState(() {
-    paymentModes = uniqueModes;
-  });
-}
+    setState(() {
+      paymentModes = uniqueModes;
+    });
+  }
 
   // From Date
   Future<void> selectedFromDate() async {
@@ -347,19 +391,19 @@ void initState() {
 
             const SizedBox(height: 15),
             // Admin - Manager Dropdown
-            if (userTypeId == 1) ...[
+            if (!widget.isSingleUser && userTypeId == 1) ...[
               managerDropdown(),
               const SizedBox(height: 15),
             ],
 
             // Manager - Branch Manager Dropdown
-            if (userTypeId == 2) ...[
+            if (!widget.isSingleUser && userTypeId == 2) ...[
               branchManagerDropdown(),
               const SizedBox(height: 15),
             ],
 
             // Branch Manager - Counter Dropdown
-            if (userTypeId == 3) ...[
+            if (!widget.isSingleUser && userTypeId == 3) ...[
               counterDropdown(),
               const SizedBox(height: 15),
             ],
@@ -375,6 +419,7 @@ void initState() {
               toDate: toDate,
               selectedPaymentMode: selectedPaymentMode,
               userId: widget.userId,
+              isSingleUser: widget.isSingleUser,
               selectedManagerId: selectedManagerId,
               selectedBranchManagerId: selectedBranchManagerId,
               selectedCounterId: selectedCounterId,

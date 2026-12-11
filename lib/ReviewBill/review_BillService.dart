@@ -22,7 +22,7 @@ class ReviewBillService {
     required double totalAmount,
     required int billNo,
     required int billModeId,
-    required int counterId,
+    required int? counterId,
     required int userId,
    
   }) async {

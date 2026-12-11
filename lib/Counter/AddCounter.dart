@@ -162,8 +162,10 @@ class _CounterPageState extends State<CounterPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Counter added successfully'),
-          backgroundColor: Colors.green,
+         backgroundColor: Colors.green,
+          behavior: SnackBarBehavior.floating,
         ),
+        
       );
     } catch (e) {
       if (!mounted) return;
