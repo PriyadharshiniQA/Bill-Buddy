@@ -70,14 +70,37 @@ class HomePageState extends State<HomePage> {
       // MULTI USER
       else {
         userTypeId = await DatabaseTable.instance.getUserTypeId(widget.userId);
+        await DatabaseTable.instance.debugManagerMapping();
 
+        debugPrint('User Type: $userTypeId');
+        debugPrint('Selected Manager: ${widget.selectedManagerId}');
+        debugPrint(
+          'Selected Branch Manager: ${widget.selectedBranchManagerId}',
+        );
         // ADMIN
         if (userTypeId == 1) {
           if (widget.selectedManagerId != null) {
+            // Selected Manager:
+            // All Branch Managers under this Manager
             counterIds = await DatabaseTable.instance.getManagerCounterIds(
               widget.selectedManagerId!,
             );
+
+            // If a particular Branch Manager is selected
+            if (widget.selectedBranchManagerId != null) {
+              final branchCounterIds = await DatabaseTable.instance
+                  .getBranchManagerCounterIds(widget.selectedBranchManagerId!);
+
+              counterIds = counterIds!
+                  .where((id) => branchCounterIds.contains(id))
+                  .toList();
+            }
+          } else if (widget.selectedBranchManagerId != null) {
+            // All Managers + One selected Branch Manager
+            counterIds = await DatabaseTable.instance
+                .getBranchManagerCounterIds(widget.selectedBranchManagerId!);
           } else {
+            // All Managers + All Branch Managers
             counterIds = await DatabaseTable.instance.getAllManagerCounterIds();
           }
         }
@@ -114,6 +137,14 @@ class HomePageState extends State<HomePage> {
           throw Exception('Invalid user type: $userTypeId');
         }
       }
+
+      debugPrint('========== DASHBOARD FILTER ==========');
+      debugPrint('User Type: $userTypeId');
+      debugPrint('Selected Manager: ${widget.selectedManagerId}');
+      debugPrint('Selected Branch Manager: ${widget.selectedBranchManagerId}');
+      debugPrint('Selected Counter: ${widget.selectedCounterId}');
+      debugPrint('Counter IDs: $counterIds');
+      debugPrint('======================================');
 
       // IMPORTANT: These queries must be OUTSIDE the else block.
       final billData = await DatabaseTable.instance.getTodayDashboardSummary(

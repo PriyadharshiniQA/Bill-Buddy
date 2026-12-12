@@ -506,12 +506,11 @@ Future<List<Map<String, dynamic>>> getTodayPaymentSummary({
   }
 
   Future<List<Map<String, dynamic>>> getManagerBranchManagers(
-    int managerId,
-  ) async {
-    final db = await database;
+  int managerId,
+) async {
+  final db = await database;
 
-    return await db.rawQuery(
-      '''
+  return await db.rawQuery('''
     SELECT DISTINCT
       U.User_Id,
       U.User_Name
@@ -524,42 +523,50 @@ Future<List<Map<String, dynamic>>> getTodayPaymentSummary({
       AND U.User_TypeId = 3
       AND U.Is_Active = 1
     ORDER BY U.User_Name
-  ''',
-      [managerId],
-    );
-  }
+  ''', [managerId]);
+}
 
-  Future<List<int>> getManagerCounterIds(int managerId) async {
-    final db = await database;
-    debugPrint('Fetching Manager ID: $managerId');
+ Future<List<int>> getManagerCounterIds(int managerId) async {
+  final db = await database;
 
-    final result = await db.rawQuery(
-      '''
+  final result = await db.rawQuery('''
     SELECT DISTINCT BM.Counter_Id
     FROM Manager_Mapping MM
     INNER JOIN BM_Mapping BM
       ON MM.BM_Id = BM.BM_Id
+    INNER JOIN Users U
+      ON BM.User_Id = U.User_Id
     WHERE MM.User_Id = ?
-    ''',
-      [managerId],
-    );
+      AND U.User_TypeId = 3
+      AND U.Is_Active = 1
+  ''', [managerId]);
 
-    return result.map((row) => row['Counter_Id'] as int).toList();
-  }
+  return result
+      .map((row) => (row['Counter_Id'] as num).toInt())
+      .toList();
+}
+Future<List<int>> getAllManagerCounterIds() async {
+  final db = await database;
 
-  Future<List<int>> getAllManagerCounterIds() async {
-    final db = await database;
-
-    final result = await db.rawQuery('''
+  final result = await db.rawQuery('''
     SELECT DISTINCT BM.Counter_Id
     FROM Manager_Mapping MM
+    INNER JOIN Users Manager
+      ON MM.User_Id = Manager.User_Id
     INNER JOIN BM_Mapping BM
       ON MM.BM_Id = BM.BM_Id
-    ''');
+    INNER JOIN Users BranchManager
+      ON BM.User_Id = BranchManager.User_Id
+    WHERE Manager.User_TypeId = 2
+      AND Manager.Is_Active = 1
+      AND BranchManager.User_TypeId = 3
+      AND BranchManager.Is_Active = 1
+  ''');
 
-    return result.map((row) => row['Counter_Id'] as int).toList();
-  }
-
+  return result
+      .map((row) => (row['Counter_Id'] as num).toInt())
+      .toList();
+}
   Future<List<Map<String, dynamic>>> getBranchManagerCounters(
     int branchManagerId,
   ) async {
@@ -580,4 +587,52 @@ Future<List<Map<String, dynamic>>> getTodayPaymentSummary({
       [branchManagerId],
     );
   }
+  Future<List<Map<String, dynamic>>> getAllBranchManagers() async {
+  final db = await database;
+
+  return await db.rawQuery('''
+    SELECT DISTINCT
+      U.User_Id,
+      U.User_Name
+    FROM Users U
+    INNER JOIN BM_Mapping BM
+      ON BM.User_Id = U.User_Id
+    WHERE U.User_TypeId = 3
+      AND U.Is_Active = 1
+    ORDER BY U.User_Name
+  ''');
+}
+Future<void> debugManagerMapping() async {
+  final db = await database;
+
+  final result = await db.rawQuery('''
+    SELECT
+      MM.MM_Id,
+      MM.User_Id AS Manager_Id,
+      Manager.User_Name AS Manager_Name,
+      BM.BM_Id,
+      BM.User_Id AS Branch_Manager_Id,
+      BranchManager.User_Name AS Branch_Manager_Name,
+      BM.Counter_Id,
+      C.Counter_Name
+    FROM Manager_Mapping MM
+    INNER JOIN Users Manager
+      ON MM.User_Id = Manager.User_Id
+    INNER JOIN BM_Mapping BM
+      ON MM.BM_Id = BM.BM_Id
+    INNER JOIN Users BranchManager
+      ON BM.User_Id = BranchManager.User_Id
+    INNER JOIN Counter C
+      ON BM.Counter_Id = C.Counter_Id
+    ORDER BY Manager.User_Name
+  ''');
+
+  debugPrint('========== MANAGER MAPPING ==========');
+
+  for (final row in result) {
+    debugPrint(row.toString());
+  }
+
+  debugPrint('=====================================');
+}
 }

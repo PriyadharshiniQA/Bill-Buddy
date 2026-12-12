@@ -129,6 +129,8 @@ class _SalesReportPageState extends State<SalesReportPage> {
 
       if (userType == 1) {
         managers = await DatabaseTable.instance.getAllManagers();
+
+        branchManagers = await DatabaseTable.instance.getAllBranchManagers();
       }
 
       if (userType == 2) {
@@ -250,6 +252,7 @@ class _SalesReportPageState extends State<SalesReportPage> {
   Widget managerDropdown() {
     return DropdownButtonFormField<int?>(
       value: selectedManagerId,
+      isExpanded: true,
       decoration: const InputDecoration(
         labelText: 'Select Manager',
         border: OutlineInputBorder(),
@@ -263,9 +266,21 @@ class _SalesReportPageState extends State<SalesReportPage> {
           );
         }),
       ],
-      onChanged: (value) {
+      onChanged: (value) async {
         setState(() {
           selectedManagerId = value;
+          selectedBranchManagerId = null;
+          branchManagerList = [];
+        });
+
+        final updatedList = value == null
+            ? await DatabaseTable.instance.getAllBranchManagers()
+            : await DatabaseTable.instance.getManagerBranchManagers(value);
+
+        if (!mounted || selectedManagerId != value) return;
+
+        setState(() {
+          branchManagerList = updatedList;
         });
       },
     );
@@ -274,6 +289,7 @@ class _SalesReportPageState extends State<SalesReportPage> {
   Widget branchManagerDropdown() {
     return DropdownButtonFormField<int?>(
       value: selectedBranchManagerId,
+      isExpanded: true,
       decoration: const InputDecoration(
         labelText: 'Select Branch Manager',
         border: OutlineInputBorder(),
@@ -393,6 +409,11 @@ class _SalesReportPageState extends State<SalesReportPage> {
             // Admin - Manager Dropdown
             if (!widget.isSingleUser && userTypeId == 1) ...[
               managerDropdown(),
+              const SizedBox(height: 15),
+            ],
+            // Admin - Branch Manager Dropdown
+            if (!widget.isSingleUser && userTypeId == 1) ...[
+              branchManagerDropdown(),
               const SizedBox(height: 15),
             ],
 

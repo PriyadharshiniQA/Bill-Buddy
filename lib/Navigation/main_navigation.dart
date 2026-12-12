@@ -61,7 +61,48 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
     super.initState();
     loadCounterId();
   }
+  Future<void> loadBranchManagers(int? managerId) async {
 
+  List<Map<String, dynamic>> list;
+
+  if (managerId == null) {
+    // All Managers selected
+    list = await DatabaseTable.instance.getAllBranchManagers();
+  } else {
+    // Particular Manager selected
+    list = await DatabaseTable.instance.getManagerBranchManagers(
+      managerId,
+    );
+  }
+
+  if (!mounted) return;
+
+  setState(() {
+    branchManagerList = list;
+    selectedBranchManagerId = null;
+  });
+}
+
+  // Future<void> loadBranchManagers(int? managerId) async {
+  //   if (managerId == null) {
+  //     setState(() {
+  //       selectedBranchManagerId = null;
+  //       branchManagerList = [];
+  //     });
+  //     return;
+  //   }
+
+  //   final list = await DatabaseTable.instance.getManagerBranchManagers(
+  //     managerId,
+  //   );
+
+  //   if (!mounted) return;
+
+  //   setState(() {
+  //     branchManagerList = list;
+  //     selectedBranchManagerId = null;
+  //   });
+  // }
   // Future<void> loadCounterId() async {
   //   final typeId = await DatabaseTable.instance.getUserTypeId(widget.userId);
 
@@ -123,6 +164,8 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
       // Admin
       if (typeId == 1) {
         managerList = await DatabaseTable.instance.getAllManagers();
+        // Initially load all Branch Managers
+        branchManagerList =  await DatabaseTable.instance.getAllBranchManagers();
       }
 
       // Manager
@@ -205,7 +248,7 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
                   ),
                   ...managerList.map((manager) {
                     return DropdownMenuItem<int?>(
-                      value: manager['User_Id'] as int,  //this UserId is stored in selectedManagerId
+                      value: manager['User_Id'] as int, //this UserId is stored in selectedManagerId
                       child: Text(
                         manager['User_Name'].toString(),
                         style: const TextStyle(color: Colors.black),
@@ -213,16 +256,20 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
                     );
                   }),
                 ],
-                onChanged: (value) {
+                onChanged: (value) async {
                   setState(() {
                     selectedManagerId = value;
+                    selectedBranchManagerId = null;
+                    branchManagerList = [];
                   });
+
+                  await loadBranchManagers(value);
                 },
               ),
             ),
 
           // Manager - Branch Manager Dropdown
-          if (!widget.isSingleUser && userTypeId == 2)
+          if (!widget.isSingleUser && (userTypeId == 1 || userTypeId == 2))
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10),
               margin: const EdgeInsets.symmetric(vertical: 5),
@@ -420,11 +467,11 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
     index++;
 
     if (selectedIndex == index) {
-     return reportsPage(
-  key: UniqueKey(),
-  userId: widget.userId,
-  isSingleUser: widget.isSingleUser,
-);
+      return reportsPage(
+        key: UniqueKey(),
+        userId: widget.userId,
+        isSingleUser: widget.isSingleUser,
+      );
     }
 
     if (canAccessMasterSettings) {

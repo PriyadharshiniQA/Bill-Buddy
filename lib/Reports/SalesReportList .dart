@@ -289,28 +289,47 @@ class _SalesReportListState extends State<SalesReportList> {
         List<int> counterIds = [];
 
         if (userTypeId == 1) {
-          // ADMIN
-          if (widget.selectedManagerId != null) {
+          // ADMIN - MANAGER + BRANCH MANAGER FILTER
+
+          if (widget.selectedBranchManagerId != null) {
+            // Step 1: Get selected Branch Manager's counters
+            counterIds = await UserDatabase.getSalesReportCounterIds(
+              widget.selectedBranchManagerId!,
+              3,
+            );
+
+            // Step 2: If Manager selected, restrict to that Manager's counters
+            if (widget.selectedManagerId != null) {
+              final managerCounterIds = await DatabaseTable.instance
+                  .getManagerCounterIds(widget.selectedManagerId!);
+
+              counterIds = counterIds
+                  .where((id) => managerCounterIds.contains(id))
+                  .toList();
+            }
+          } else if (widget.selectedManagerId != null) {
+            // Only selected Manager's complete sales
             counterIds = await DatabaseTable.instance.getManagerCounterIds(
               widget.selectedManagerId!,
             );
           } else {
+            // All Managers + All Branch Managers
             counterIds = await DatabaseTable.instance.getAllManagerCounterIds();
           }
         } else if (userTypeId == 2) {
           // MANAGER
-          counterIds = await UserDatabase.getSalesReportCounterIds(
+
+          // Step 1: Get all counters mapped to this Manager
+          counterIds = await DatabaseTable.instance.getManagerCounterIds(
             widget.userId,
-            userTypeId,
           );
 
+          // Step 2: If a Branch Manager is selected
           if (widget.selectedBranchManagerId != null) {
-            final branchCounterIds =
-                await UserDatabase.getSalesReportCounterIds(
-                  widget.selectedBranchManagerId!,
-                  3,
-                );
+            final branchCounterIds = await DatabaseTable.instance
+                .getBranchManagerCounterIds(widget.selectedBranchManagerId!);
 
+            // Step 3: Filter only selected Branch Manager's counters
             counterIds = counterIds
                 .where((id) => branchCounterIds.contains(id))
                 .toList();
