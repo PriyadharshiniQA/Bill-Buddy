@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart' as mobile;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart' as ffi;
@@ -349,38 +350,37 @@ REFERENCES Users(User_Id)
   /*Get Today's Total Bills and Total Amount.COALESCE() - Purpose of coalesce , the sum result is having null means it stores 0
    . rawQuery is used to select the data*/
 
-  
-Future<Map<String, dynamic>> getTodayDashboardSummary({
-  int? counterId,
-  List<int>? counterIds,
-  int? userId,
-  bool isSingleUser = false,
-}) async {
-  final db = await database;
+  Future<Map<String, dynamic>> getTodayDashboardSummary({
+    int? counterId,
+    List<int>? counterIds,
+    int? userId,
+    bool isSingleUser = false,
+  }) async {
+    final db = await database;
 
-  String counterCondition = '';
-  List<dynamic> args = [];
+    String counterCondition = '';
+    List<dynamic> args = [];
 
-  // SINGLE USER: Filter using User_Id
-  if (isSingleUser && userId != null) {
-    counterCondition = 'AND User_Id = ?';
-    args.add(userId);
-  }
-  // MULTI USER: Existing counter filtering
-  else if (counterIds != null) {
-    if (counterIds.isEmpty) {
-      return {'TotalBills': 0, 'TotalAmount': 0};
+    // SINGLE USER: Filter using User_Id
+    if (isSingleUser && userId != null) {
+      counterCondition = 'AND User_Id = ?';
+      args.add(userId);
+    }
+    // MULTI USER: Existing counter filtering
+    else if (counterIds != null) {
+      if (counterIds.isEmpty) {
+        return {'TotalBills': 0, 'TotalAmount': 0};
+      }
+
+      final placeholders = List.filled(counterIds.length, '?').join(',');
+      counterCondition = 'AND Counter_Id IN ($placeholders)';
+      args.addAll(counterIds);
+    } else if (counterId != null) {
+      counterCondition = 'AND Counter_Id = ?';
+      args.add(counterId);
     }
 
-    final placeholders = List.filled(counterIds.length, '?').join(',');
-    counterCondition = 'AND Counter_Id IN ($placeholders)';
-    args.addAll(counterIds);
-  } else if (counterId != null) {
-    counterCondition = 'AND Counter_Id = ?';
-    args.add(counterId);
-  }
-
-  final result = await db.rawQuery('''
+    final result = await db.rawQuery('''
     SELECT
       COUNT(Bill_Id) AS TotalBills,
       COALESCE(SUM(Total_Amount), 0) AS TotalAmount
@@ -389,41 +389,40 @@ Future<Map<String, dynamic>> getTodayDashboardSummary({
     $counterCondition
   ''', args);
 
-  return result.first;
-}
+    return result.first;
+  }
 
   //Get Payment Summary
 
-  
-Future<List<Map<String, dynamic>>> getTodayPaymentSummary({
-  int? counterId,
-  List<int>? counterIds,
-  int? userId,
-  bool isSingleUser = false,
-}) async {
-  final db = await database;
+  Future<List<Map<String, dynamic>>> getTodayPaymentSummary({
+    int? counterId,
+    List<int>? counterIds,
+    int? userId,
+    bool isSingleUser = false,
+  }) async {
+    final db = await database;
 
-  String counterCondition = '';
-  List<dynamic> args = [];
+    String counterCondition = '';
+    List<dynamic> args = [];
 
-  // SINGLE USER: Filter using User_Id
-  if (isSingleUser && userId != null) {
-    counterCondition = 'AND H.User_Id = ?';
-    args.add(userId);
-  }
-  // MULTI USER: Existing counter filtering
-  else if (counterIds != null) {
-    if (counterIds.isEmpty) return [];
+    // SINGLE USER: Filter using User_Id
+    if (isSingleUser && userId != null) {
+      counterCondition = 'AND H.User_Id = ?';
+      args.add(userId);
+    }
+    // MULTI USER: Existing counter filtering
+    else if (counterIds != null) {
+      if (counterIds.isEmpty) return [];
 
-    final placeholders = List.filled(counterIds.length, '?').join(',');
-    counterCondition = 'AND H.Counter_Id IN ($placeholders)';
-    args.addAll(counterIds);
-  } else if (counterId != null) {
-    counterCondition = 'AND H.Counter_Id = ?';
-    args.add(counterId);
-  }
+      final placeholders = List.filled(counterIds.length, '?').join(',');
+      counterCondition = 'AND H.Counter_Id IN ($placeholders)';
+      args.addAll(counterIds);
+    } else if (counterId != null) {
+      counterCondition = 'AND H.Counter_Id = ?';
+      args.add(counterId);
+    }
 
-  final result = await db.rawQuery('''
+    final result = await db.rawQuery('''
     SELECT
       M.Bill_Mode_Name AS PaymentMode,
       COUNT(H.Bill_Id) AS BillCount,
@@ -436,9 +435,8 @@ Future<List<Map<String, dynamic>>> getTodayPaymentSummary({
     GROUP BY M.Bill_Mode_Id, M.Bill_Mode_Name
   ''', args);
 
-  return result;
-}
-
+    return result;
+  }
 
   //Get User Counter ID
   Future<int?> getUserCounterId(int userId) async {
@@ -506,11 +504,12 @@ Future<List<Map<String, dynamic>>> getTodayPaymentSummary({
   }
 
   Future<List<Map<String, dynamic>>> getManagerBranchManagers(
-  int managerId,
-) async {
-  final db = await database;
+    int managerId,
+  ) async {
+    final db = await database;
 
-  return await db.rawQuery('''
+    return await db.rawQuery(
+      '''
     SELECT DISTINCT
       U.User_Id,
       U.User_Name
@@ -523,13 +522,16 @@ Future<List<Map<String, dynamic>>> getTodayPaymentSummary({
       AND U.User_TypeId = 3
       AND U.Is_Active = 1
     ORDER BY U.User_Name
-  ''', [managerId]);
-}
+  ''',
+      [managerId],
+    );
+  }
 
- Future<List<int>> getManagerCounterIds(int managerId) async {
-  final db = await database;
+  Future<List<int>> getManagerCounterIds(int managerId) async {
+    final db = await database;
 
-  final result = await db.rawQuery('''
+    final result = await db.rawQuery(
+      '''
     SELECT DISTINCT BM.Counter_Id
     FROM Manager_Mapping MM
     INNER JOIN BM_Mapping BM
@@ -539,16 +541,17 @@ Future<List<Map<String, dynamic>>> getTodayPaymentSummary({
     WHERE MM.User_Id = ?
       AND U.User_TypeId = 3
       AND U.Is_Active = 1
-  ''', [managerId]);
+  ''',
+      [managerId],
+    );
 
-  return result
-      .map((row) => (row['Counter_Id'] as num).toInt())
-      .toList();
-}
-Future<List<int>> getAllManagerCounterIds() async {
-  final db = await database;
+    return result.map((row) => (row['Counter_Id'] as num).toInt()).toList();
+  }
 
-  final result = await db.rawQuery('''
+  Future<List<int>> getAllManagerCounterIds() async {
+    final db = await database;
+
+    final result = await db.rawQuery('''
     SELECT DISTINCT BM.Counter_Id
     FROM Manager_Mapping MM
     INNER JOIN Users Manager
@@ -563,10 +566,9 @@ Future<List<int>> getAllManagerCounterIds() async {
       AND BranchManager.Is_Active = 1
   ''');
 
-  return result
-      .map((row) => (row['Counter_Id'] as num).toInt())
-      .toList();
-}
+    return result.map((row) => (row['Counter_Id'] as num).toInt()).toList();
+  }
+
   Future<List<Map<String, dynamic>>> getBranchManagerCounters(
     int branchManagerId,
   ) async {
@@ -587,10 +589,11 @@ Future<List<int>> getAllManagerCounterIds() async {
       [branchManagerId],
     );
   }
-  Future<List<Map<String, dynamic>>> getAllBranchManagers() async {
-  final db = await database;
 
-  return await db.rawQuery('''
+  Future<List<Map<String, dynamic>>> getAllBranchManagers() async {
+    final db = await database;
+
+    return await db.rawQuery('''
     SELECT DISTINCT
       U.User_Id,
       U.User_Name
@@ -601,11 +604,12 @@ Future<List<int>> getAllManagerCounterIds() async {
       AND U.Is_Active = 1
     ORDER BY U.User_Name
   ''');
-}
-Future<void> debugManagerMapping() async {
-  final db = await database;
+  }
 
-  final result = await db.rawQuery('''
+  Future<void> debugManagerMapping() async {
+    final db = await database;
+
+    final result = await db.rawQuery('''
     SELECT
       MM.MM_Id,
       MM.User_Id AS Manager_Id,
@@ -627,12 +631,102 @@ Future<void> debugManagerMapping() async {
     ORDER BY Manager.User_Name
   ''');
 
-  debugPrint('========== MANAGER MAPPING ==========');
+    debugPrint('========== MANAGER MAPPING ==========');
 
-  for (final row in result) {
-    debugPrint(row.toString());
+    for (final row in result) {
+      debugPrint(row.toString());
+    }
+
+    debugPrint('=====================================');
   }
 
-  debugPrint('=====================================');
+
+  Future<List<Map<String, dynamic>>> getProductBranchSales({
+  required List<int> counterIds,
+  required String fromDate,
+  required String toDate,
+}) async {
+  final db = await database;
+
+  if (counterIds.isEmpty) return [];
+
+  final placeholders =
+      List.filled(counterIds.length, '?').join(',');
+
+  final result = await db.rawQuery('''
+    SELECT
+      IM.Item_Menu_Id,
+      IM.Item_Name,
+
+      BM.User_Id AS Branch_Manager_Id,
+      U.User_Name AS Branch_Manager_Name,
+
+      COALESCE(SUM(BD.Quantity), 0) AS TotalQuantity,
+      COALESCE(SUM(BD.Line_Total), 0) AS TotalSales
+
+    FROM Bill_Header BH
+
+    INNER JOIN Bill_Details BD
+      ON BH.Bill_Id = BD.Bill_Id
+
+    INNER JOIN Items_Menu IM
+      ON IM.Item_Menu_Id = BD.Item_Menu_Id
+
+    INNER JOIN BM_Mapping BM
+      ON BM.Counter_Id = BH.Counter_Id
+
+    INNER JOIN Users U
+      ON U.User_Id = BM.User_Id
+
+    WHERE BH.Counter_Id IN ($placeholders)
+      AND date(BH.Bill_Date) >= date(?)
+      AND date(BH.Bill_Date) <= date(?)
+      AND U.User_TypeId = 3
+      AND U.Is_Active = 1
+
+    GROUP BY
+      IM.Item_Menu_Id,
+      IM.Item_Name,
+      BM.User_Id,
+      U.User_Name
+
+    ORDER BY U.User_Name, IM.Item_Name
+
+  ''', [...counterIds, fromDate, toDate]);
+
+  return result;
 }
+
+
+// GET BRANCH MANAGERS FOR SALES MATRIX
+
+Future<List<Map<String, dynamic>>> getSalesMatrixBranches(
+  List<int> counterIds,
+) async {
+  final db = await database;
+
+  if (counterIds.isEmpty) return [];
+
+  final placeholders =
+      List.filled(counterIds.length, '?').join(',');
+
+  return await db.rawQuery('''
+    SELECT DISTINCT
+      U.User_Id AS Branch_Manager_Id,
+      U.User_Name AS Branch_Manager_Name
+
+    FROM BM_Mapping BM
+
+    INNER JOIN Users U
+      ON U.User_Id = BM.User_Id
+
+    WHERE BM.Counter_Id IN ($placeholders)
+      AND U.User_TypeId = 3
+      AND U.Is_Active = 1
+
+    ORDER BY U.User_Name ASC
+
+  ''', counterIds);
+}
+
 }
