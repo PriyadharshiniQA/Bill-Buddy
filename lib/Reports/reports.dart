@@ -1,4 +1,5 @@
 import 'package:billbuddy/DatabaseTable/database_table.dart';
+import 'package:billbuddy/Reports/ProductCounterSalesReport.dart';
 import 'package:billbuddy/Reports/SalesAnalysisPage.dart';
 import 'package:billbuddy/Reports/SalesReportPage.dart';
 import 'package:flutter/material.dart';
@@ -125,6 +126,40 @@ class _reportsPageState extends State<reportsPage> {
                       MaterialPageRoute(
                         builder: (context) =>
                             SalesAnalysisPage(counterIds: counterIds),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            const SizedBox(height: 15),
+            if (userTypeId == 3)
+              Card(
+                elevation: 2,
+                child: ListTile(
+                  leading: CircleAvatar(
+                    radius: 20,
+                    backgroundColor: const Color.fromARGB(255, 238, 238, 238),
+                    child: const Icon(
+                      Icons.trending_up,
+                      color: Colors.indigo,
+                      size: 25,
+                    ),
+                  ),
+                  title: const Text('Sales Analysis'),
+                  trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+                  onTap: () async {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => ProductCounterSalesReport(
+                          userId: widget.userId,
+
+                          fromDate: DateTime.now(),
+
+                          toDate: DateTime.now(),
+
+                          selectedPaymentMode: 'All',
+                        ),
                       ),
                     );
                   },

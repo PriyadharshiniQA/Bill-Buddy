@@ -31,7 +31,8 @@ class _ProductwisedonutchartState extends State<Productwisedonutchart> {
     Colors.teal,
     Colors.pink,
     Colors.lime,
-    Colors.brown
+    Colors.brown,
+    Colors.cyan
   ];
 
   // 1. Calculate Product-wise Total Sales

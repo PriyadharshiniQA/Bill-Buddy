@@ -734,4 +734,95 @@ Future<List<Map<String, dynamic>>> getSalesMatrixBranches(
   ''', counterIds);
 }
 
+Future<List<Map<String, dynamic>>> getProductSales({
+  required List<int> counterIds,
+  required DateTime fromDate,
+  required DateTime toDate,
+  required String paymentMode,
+}) async {
+  final db = await DatabaseTable.instance.database;
+
+  if (counterIds.isEmpty) {
+    return [];
+  }
+
+  // Start date
+  final startDate = DateTime(
+    fromDate.year,
+    fromDate.month,
+    fromDate.day,
+  );
+
+  // End date - next day
+  final endDate = DateTime(
+    toDate.year,
+    toDate.month,
+    toDate.day,
+  ).add(const Duration(days: 1));
+
+ 
+  final placeholders = List.filled(
+    counterIds.length,
+    '?',
+  ).join(',');
+
+  String paymentCondition = '';
+
+  final List<dynamic> queryArgs = [
+    startDate.toIso8601String(),
+    endDate.toIso8601String(),
+    ...counterIds,
+  ];
+
+  // Payment mode filter
+  if (paymentMode != 'All') {
+    paymentCondition = 'AND M.Bill_Mode_Name = ?';
+    queryArgs.add(paymentMode);
+  }
+
+  // Product-wise and Counter-wise sales
+  final result = await db.rawQuery('''
+    SELECT
+      I.Item_Menu_Id,
+      I.Item_Name,
+      B.Counter_Id,
+      C.Counter_Name,
+      SUM(D.Line_Total) AS Product_Sales
+
+    FROM Bill_Details D
+
+    INNER JOIN Bill_Header B
+      ON D.Bill_Id = B.Bill_Id
+
+    INNER JOIN Items_Menu I
+      ON D.Item_Menu_Id = I.Item_Menu_Id
+
+    INNER JOIN Counter C
+      ON B.Counter_Id = C.Counter_Id
+
+    INNER JOIN Mode_of_Bill M
+      ON B.Bill_Mode_Id = M.Bill_Mode_Id
+
+    WHERE B.Bill_Date >= ?
+      AND B.Bill_Date < ?
+      AND B.Counter_Id IN ($placeholders)
+
+      $paymentCondition
+
+    GROUP BY
+      I.Item_Menu_Id,
+      I.Item_Name,
+      B.Counter_Id,
+      C.Counter_Name
+
+    ORDER BY
+      I.Item_Name,
+      C.Counter_Name
+
+  ''', queryArgs);
+
+  return result;
+}
+
+
 }
