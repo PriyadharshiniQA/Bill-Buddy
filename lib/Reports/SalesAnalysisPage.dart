@@ -111,10 +111,22 @@ class _SalesAnalysisPageState extends State<SalesAnalysisPage> {
       debugPrint('Sales records: ${result.length}');
 
       // 2. Get Branch Manager Names
-
       final branches = await service.getSalesMatrixBranches(widget.counterIds);
 
-      debugPrint('Branch Managers: ${branches.length}');
+      debugPrint('========== SALES ANALYSIS DEBUG ==========');
+
+      debugPrint('Selected Counter IDs: ${widget.counterIds}');
+
+      debugPrint('Branch Data Count: ${branches.length}');
+
+      for (var branch in branches) {
+        debugPrint(
+          'Branch Manager ID: ${branch['Branch_Manager_Id']} '
+          '| Name: ${branch['Branch_Manager_Name']}',
+        );
+      }
+
+      debugPrint('==========================================');
 
       if (!mounted) return;
 
@@ -161,7 +173,10 @@ class _SalesAnalysisPageState extends State<SalesAnalysisPage> {
               // DATE FILTER CONTAINER
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.symmetric(vertical: 10,horizontal:  10),
+                padding: const EdgeInsets.symmetric(
+                  vertical: 10,
+                  horizontal: 10,
+                ),
                 decoration: BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(12),
@@ -278,10 +293,6 @@ class _SalesAnalysisPageState extends State<SalesAnalysisPage> {
                                 branchData: branchData,
                               ),
 
-                              const SizedBox(height: 25),
-
-                              const Divider(),
-
                               const SizedBox(height: 15),
 
                               // 2. DONUT CHART
@@ -302,7 +313,7 @@ class _SalesAnalysisPageState extends State<SalesAnalysisPage> {
                               ),
 
                               // const SizedBox(height: 5),
-                               // 2. DONUT CHART
+                              // 2. DONUT CHART
                               const Text(
                                 'Branch Sales Analysis',
                                 style: TextStyle(

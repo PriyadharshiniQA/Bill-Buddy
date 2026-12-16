@@ -548,26 +548,31 @@ REFERENCES Users(User_Id)
     return result.map((row) => (row['Counter_Id'] as num).toInt()).toList();
   }
 
-  Future<List<int>> getAllManagerCounterIds() async {
-    final db = await database;
+ // Get All Active Branch Manager Counter IDs
+Future<List<int>> getAllBranchManagerCounterIds() async {
+  final db = await database;
 
-    final result = await db.rawQuery('''
+  final result = await db.rawQuery('''
     SELECT DISTINCT BM.Counter_Id
-    FROM Manager_Mapping MM
-    INNER JOIN Users Manager
-      ON MM.User_Id = Manager.User_Id
-    INNER JOIN BM_Mapping BM
-      ON MM.BM_Id = BM.BM_Id
-    INNER JOIN Users BranchManager
-      ON BM.User_Id = BranchManager.User_Id
-    WHERE Manager.User_TypeId = 2
-      AND Manager.Is_Active = 1
-      AND BranchManager.User_TypeId = 3
-      AND BranchManager.Is_Active = 1
+    FROM BM_Mapping BM
+
+    INNER JOIN Users U
+      ON BM.User_Id = U.User_Id
+
+    INNER JOIN Counter C
+      ON BM.Counter_Id = C.Counter_Id
+
+    WHERE U.User_TypeId = 3
+      AND U.Is_Active = 1
+      AND C.Is_Active = 1
+
+    ORDER BY BM.Counter_Id
   ''');
 
-    return result.map((row) => (row['Counter_Id'] as num).toInt()).toList();
-  }
+  return result
+      .map((row) => (row['Counter_Id'] as num).toInt())
+      .toList();
+}
 
   Future<List<Map<String, dynamic>>> getBranchManagerCounters(
     int branchManagerId,

@@ -18,8 +18,9 @@ class Productwisedonutchart extends StatefulWidget {
 class _ProductwisedonutchartState extends State<Productwisedonutchart> {
   Map<int, double> productTotals = {};
   Map<int, String> productNames = {};
-
-  int? selectedProductId;
+  int? hoveredProductId;
+  int? get defaultProductId =>
+      productTotals.isEmpty ? null : productTotals.keys.first;
 
   final List<Color> chartColors = [
     Colors.blue,
@@ -29,6 +30,8 @@ class _ProductwisedonutchartState extends State<Productwisedonutchart> {
     Colors.red,
     Colors.teal,
     Colors.pink,
+    Colors.lime,
+    Colors.brown
   ];
 
   // 1. Calculate Product-wise Total Sales
@@ -116,21 +119,10 @@ class _ProductwisedonutchartState extends State<Productwisedonutchart> {
 
       return PieChartSectionData(
         value: displayValue,
-
-        // Product name will be shown outside the chart
         title: '',
-
-        radius: selectedProductId == productId ? 85 : 75,
-
+        radius: hoveredProductId == productId ? 110 : 75,
         color: chartColors[index % chartColors.length],
-
         borderSide: const BorderSide(color: Colors.white, width: 2),
-
-        titleStyle: const TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.bold,
-          color: Colors.white,
-        ),
       );
     }).toList();
   }
@@ -141,49 +133,43 @@ class _ProductwisedonutchartState extends State<Productwisedonutchart> {
     return productTotals.values.fold(0.0, (total, amount) => total + amount);
   }
 
-Widget buildProductLegend() {
-  final productIds = productTotals.keys.toList();
+  Widget buildProductLegend() {
+    final productIds = productTotals.keys.toList();
 
-  return Wrap(
-    spacing: 15,
-    runSpacing: 12,
-    children: productTotals.entries.map((entry) {
-      final int productId = entry.key;
-      final int index = productIds.indexOf(productId);
+    return Wrap(
+      spacing: 15,
+      runSpacing: 12,
+      children: productTotals.entries.map((entry) {
+        final int productId = entry.key;
+        final int index = productIds.indexOf(productId);
 
-      return Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 12,
-            height: 12,
-            decoration: BoxDecoration(
-              color: chartColors[index % chartColors.length],
-              shape: BoxShape.circle,
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 12,
+              height: 12,
+              decoration: BoxDecoration(
+                color: chartColors[index % chartColors.length],
+                shape: BoxShape.circle,
+              ),
             ),
-          ),
-          const SizedBox(width: 6),
-          Text(
-            '${productNames[productId]} - ₹${entry.value.toStringAsFixed(0)}',
-            style: const TextStyle(fontSize: 12),
-          ),
-        ],
-      );
-    }).toList(),
-  );
-}
-
+            const SizedBox(width: 6),
+            Text(
+              '${productNames[productId]} - ₹${entry.value.toStringAsFixed(0)}',
+              style: const TextStyle(fontSize: 12),
+            ),
+          ],
+        );
+      }).toList(),
+    );
+  }
 
   // 5. Build
 
   @override
   Widget build(BuildContext context) {
     calculateProductTotals();
-
-    if (selectedProductId != null &&
-        !productTotals.containsKey(selectedProductId)) {
-      selectedProductId = null;
-    }
 
     if (productTotals.isEmpty) {
       return const SizedBox(
@@ -210,32 +196,43 @@ Widget buildProductLegend() {
             child: Stack(
               alignment: Alignment.center,
               children: [
-                PieChart(
-                  PieChartData(
-                    sections: getProductSections(),
-                    centerSpaceRadius: 55,
-                    sectionsSpace: 3,
+                MouseRegion(
+                  onExit: (_) {
+                    if (hoveredProductId != null) {
+                      setState(() {
+                        hoveredProductId = null;
+                      });
+                    }
+                  },
+                  child: PieChart(
+                    PieChartData(
+                      sections: getProductSections(),
+                      centerSpaceRadius: 55,
+                      sectionsSpace: 3,
+                      pieTouchData: PieTouchData(
+                        touchCallback: (event, response) {
+                          if (event is FlPointerHoverEvent) {
+                            final int? index =
+                                response?.touchedSection?.touchedSectionIndex;
 
-                    pieTouchData: PieTouchData(
-                      touchCallback: (event, response) {
-                        if (response == null ||
-                            response.touchedSection == null) {
-                          return;
-                        }
+                            int? newHoveredProductId;
 
-                        final int index =
-                            response.touchedSection!.touchedSectionIndex;
+                            final productIds = productTotals.keys.toList();
 
-                        final productIds = productTotals.keys.toList();
+                            if (index != null &&
+                                index >= 0 &&
+                                index < productIds.length) {
+                              newHoveredProductId = productIds[index];
+                            }
 
-                        if (index < 0 || index >= productIds.length) {
-                          return;
-                        }
-
-                        setState(() {
-                          selectedProductId = productIds[index];
-                        });
-                      },
+                            if (hoveredProductId != newHoveredProductId) {
+                              setState(() {
+                                hoveredProductId = newHoveredProductId;
+                              });
+                            }
+                          }
+                        },
+                      ),
                     ),
                   ),
                 ),
@@ -244,21 +241,18 @@ Widget buildProductLegend() {
                 Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
-                      selectedProductId == null
-                          ? 'Total Sales'
-                          : productNames[selectedProductId] ?? '',
+                    const Text(
+                      'Total Sales',
                       textAlign: TextAlign.center,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
-                        fontWeight: FontWeight.w500,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
-
-                    const SizedBox(height: 5),
+                    const SizedBox(height: 8),
 
                     Text(
-                      '₹${(selectedProductId == null ? getGrandTotal() : productTotals[selectedProductId] ?? 0.0).toStringAsFixed(2)}',
+                      '₹${getGrandTotal().toStringAsFixed(2)}',
                       style: const TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
@@ -267,12 +261,53 @@ Widget buildProductLegend() {
                     ),
                   ],
                 ),
+
+                // HOVER DETAILS OUTSIDE DONUT
+                if (hoveredProductId != null)
+                  Positioned(
+                    top: 5,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(8),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withOpacity(0.15),
+                            blurRadius: 5,
+                          ),
+                        ],
+                      ),
+                      child: Column(
+                        children: [
+                          Text(
+                            productNames[hoveredProductId] ?? 'Unknown Product',
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.black,
+                            ),
+                          ),
+                          Text(
+                            '₹${(productTotals[hoveredProductId] ?? 0.0).toStringAsFixed(2)}',
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.black,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),
 
-          const Divider(),
-                   // PRODUCT LEGEND
+          // PRODUCT LEGEND
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 12),
             child: buildProductLegend(),

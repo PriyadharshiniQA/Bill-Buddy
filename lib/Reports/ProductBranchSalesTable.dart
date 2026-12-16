@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 class ProductBranchSalesTable extends StatefulWidget {
@@ -16,8 +15,7 @@ class ProductBranchSalesTable extends StatefulWidget {
       _ProductBranchSalesTableState();
 }
 
-class _ProductBranchSalesTableState
-    extends State<ProductBranchSalesTable> {
+class _ProductBranchSalesTableState extends State<ProductBranchSalesTable> {
   final ScrollController horizontalController = ScrollController();
   final ScrollController verticalController = ScrollController();
 
@@ -34,17 +32,14 @@ class _ProductBranchSalesTableState
 
   @override
   Widget build(BuildContext context) {
-
     // 1. Get Branch Managers
 
     final Map<int, String> branches = {};
 
     for (var branch in widget.branchData) {
-      final int branchId =
-          (branch['Branch_Manager_Id'] as num).toInt();
+      final int branchId = (branch['Branch_Manager_Id'] as num).toInt();
 
-      branches[branchId] =
-          branch['Branch_Manager_Name'].toString();
+      branches[branchId] = branch['Branch_Manager_Name'].toString();
     }
 
     final branchIds = branches.keys.toList();
@@ -56,18 +51,13 @@ class _ProductBranchSalesTableState
     final Map<int, Map<int, double>> salesMatrix = {};
 
     for (var row in widget.salesData) {
+      final int productId = (row['Item_Menu_Id'] as num).toInt();
 
-      final int productId =
-          (row['Item_Menu_Id'] as num).toInt();
+      final int branchId = (row['Branch_Manager_Id'] as num).toInt();
 
-      final int branchId =
-          (row['Branch_Manager_Id'] as num).toInt();
+      final String productName = row['Item_Name'].toString();
 
-      final String productName =
-          row['Item_Name'].toString();
-
-      final double amount =
-          (row['TotalSales'] as num).toDouble();
+      final double amount = (row['TotalSales'] as num).toDouble();
 
       products[productId] = productName;
 
@@ -80,172 +70,290 @@ class _ProductBranchSalesTableState
     // 3. Sort Products
 
     final productIds = products.keys.toList()
-      ..sort((a, b) =>
-          products[a]!.compareTo(products[b]!));
+      ..sort((a, b) => products[a]!.compareTo(products[b]!));
 
-    // 4. Branch-wise Total
+    // 4. Calculate Branch-wise Total
 
-    final Map<int, double> branchTotals = {
-      for (var id in branchIds) id: 0.0,
-    };
+    final Map<int, double> branchTotals = {for (var id in branchIds) id: 0.0};
 
     double grandTotal = 0.0;
 
     for (var productId in productIds) {
       for (var branchId in branchIds) {
+        final amount = salesMatrix[productId]?[branchId] ?? 0.0;
 
-        final amount =
-            salesMatrix[productId]?[branchId] ?? 0.0;
-
-        branchTotals[branchId] =
-            (branchTotals[branchId] ?? 0.0) + amount;
+        branchTotals[branchId] = (branchTotals[branchId] ?? 0.0) + amount;
 
         grandTotal += amount;
       }
     }
 
-    
-return LayoutBuilder(
-  builder: (context, constraints) {
-    return Scrollbar(
-      controller: horizontalController,
-      thumbVisibility: true,
-      trackVisibility: true,
-      child: SingleChildScrollView(
-        controller: horizontalController,
-        scrollDirection: Axis.horizontal,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            minWidth: constraints.maxWidth,
+    // 5. Products Rows
+
+    final productRows = productIds.map((productId) {
+      return DataRow(
+        cells: [
+          DataCell(
+            SizedBox(
+              width: 78,
+              child: Text(
+                products[productId]!,
+                maxLines: 3,
+                softWrap: true,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 14),
+              ),
+            ),
           ),
-          child: Scrollbar(
+        ],
+      );
+    }).toList();
+
+    // 6. Branch Rows
+
+    final branchRows = productIds.map((productId) {
+      return DataRow(
+        cells: branchIds.isEmpty
+            ? [const DataCell(Text('-'))]
+            : branchIds.map((branchId) {
+                final amount = salesMatrix[productId]?[branchId] ?? 0.0;
+                return DataCell(
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(formatAmount(amount)),
+                  ),
+                );
+              }).toList(),
+      );
+    }).toList();
+
+    // 7. Product Total Rows
+
+    final totalRows = productIds.map((productId) {
+      double productTotal = 0.0;
+
+      for (var branchId in branchIds) {
+        productTotal += salesMatrix[productId]?[branchId] ?? 0.0;
+      }
+
+      return DataRow(
+        cells: [
+          DataCell(
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                formatAmount(productTotal),
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: Colors.indigo,
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+    }).toList();
+
+    // 8. Add Branch Total - Products
+
+    productRows.add(
+      DataRow(
+        color: WidgetStateProperty.all(Colors.indigo.shade50),
+        cells: const [
+          DataCell(
+            Text(
+              'Branch Total',
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                color: Colors.indigo,
+                fontSize: 14,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    // 9. Add Branch Total - Branches
+
+    branchRows.add(
+      DataRow(
+        color: WidgetStateProperty.all(Colors.indigo.shade50),
+        cells: branchIds.isEmpty
+            ? [const DataCell(Text('-'))]
+            : branchIds.map((branchId) {
+                return DataCell(
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(formatAmount(branchTotals[branchId] ?? 0.0)),
+                  ),
+                );
+              }).toList(),
+      ),
+    );
+
+    // 10. Add Grand Total - Product Total
+
+    totalRows.add(
+      DataRow(
+        color: WidgetStateProperty.all(Colors.indigo.shade50),
+        cells: [
+          DataCell(
+            Text(
+              formatAmount(grandTotal),
+              style: const TextStyle(
+                fontWeight: FontWeight.bold,
+                color: Colors.indigo,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    // 11. Final UI
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Dynamic Branch Column Width
+
+        final double availableBranchWidth = constraints.maxWidth - 90 - 125;
+
+        final double calculatedWidth = branchIds.isEmpty
+            ? 120.0
+            : (availableBranchWidth - 8 - ((branchIds.length - 1) * 4)) /
+                  branchIds.length;
+
+        final double branchColumnWidth = calculatedWidth < 120
+            ? 120.0
+            : calculatedWidth;
+
+        return Scrollbar(
+          controller: verticalController,
+          thumbVisibility: true,
+          trackVisibility: true,
+          child: SingleChildScrollView(
             controller: verticalController,
-            thumbVisibility: true,
-            trackVisibility: true,
-            child: SingleChildScrollView(
-              controller: verticalController,
-              scrollDirection: Axis.vertical,
-              child: DataTable(
-                headingRowColor:
-                    WidgetStateProperty.all(
-                  Colors.indigo.shade50,
-                ),
-                border: TableBorder.all(
-                  color: Colors.grey.shade300,
-                ),
-                columnSpacing: 25,
-                headingRowHeight: 55,
+            scrollDirection: Axis.vertical,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // LEFT: PRODUCTS - STATIC
 
-                // Keep your existing columns
-                columns: [
-                  const DataColumn(
-                    label: Text(
-                      'Products',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                  ...branchIds.map((branchId) {
-                    return DataColumn(
-                      numeric: true,
-                      label: Text(
-                        branches[branchId] ?? '',
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    );
-                  }),
-                  const DataColumn(
-                    numeric: true,
-                    label: Text(
-                      'Product Total',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: Colors.indigo,
-                      ),
-                    ),
-                  ),
-                ],
-
-                // Keep your existing rows
-                rows: [
-                  ...productIds.map((productId) {
-                    double productTotal = 0.0;
-
-                    final cells = branchIds.map((branchId) {
-                      final double amount =
-                          salesMatrix[productId]?[branchId] ?? 0.0;
-
-                      productTotal += amount;
-
-                      return DataCell(
-                        Text(formatAmount(amount)),
-                      );
-                    }).toList();
-
-                    return DataRow(
-                      cells: [
-                        DataCell(
-                          Text(products[productId]!),
-                        ),
-                        ...cells,
-                        DataCell(
-                          Text(
-                            formatAmount(productTotal),
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              color: Colors.indigo,
-                            ),
-                          ),
-                        ),
-                      ],
-                    );
-                  }),
-
-                  DataRow(
-                    color: WidgetStateProperty.all(
+                SizedBox(
+                  width: 90,
+                  child: DataTable(
+                    headingRowColor: WidgetStateProperty.all(
                       Colors.indigo.shade50,
                     ),
-                    cells: [
-                      const DataCell(
-                        Text(
-                          'Branch Total',
+                    border: TableBorder.all(color: Colors.grey.shade300),
+                    columnSpacing: 0,
+                    horizontalMargin: 4,
+                    headingRowHeight: 65,
+                    dataRowMinHeight: 65,
+                    dataRowMaxHeight: 65,
+                    columns: const [
+                      DataColumn(
+                        columnWidth: FixedColumnWidth(82),
+                        label: Text(
+                          'Products',
+                          style: TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                    ],
+                    rows: productRows,
+                  ),
+                ),
+
+                // MIDDLE: BRANCHES - HORIZONTAL SCROLL
+                Expanded(
+                  child: Scrollbar(
+                    controller: horizontalController,
+                    thumbVisibility: true,
+                    trackVisibility: true,
+                    child: SingleChildScrollView(
+                      controller: horizontalController,
+                      scrollDirection: Axis.horizontal,
+                      child: DataTable(
+                        headingRowColor: WidgetStateProperty.all(
+                          Colors.indigo.shade50,
+                        ),
+                        border: TableBorder.all(color: Colors.grey.shade300),
+                        columnSpacing: 4,
+                        horizontalMargin: 4,
+                        headingRowHeight: 65,
+                        dataRowMinHeight: 65,
+                        dataRowMaxHeight: 65,
+                        columns: branchIds.isEmpty
+                            ? [
+                                const DataColumn(
+                                  label: SizedBox(
+                                    width: 120,
+                                    child: Text('No Branch Managers'),
+                                  ),
+                                ),
+                              ]
+                            : branchIds.map((branchId) {
+                                return DataColumn(
+                                  numeric: false,
+                                  label: SizedBox(
+                                    width: branchColumnWidth,
+                                    child: Align(
+                                      alignment: Alignment.centerLeft,
+                                      child: Text(
+                                        branches[branchId] ?? '',
+                                        maxLines: 3,
+                                        softWrap: true,
+                                        overflow: TextOverflow.ellipsis,
+                                        textAlign: TextAlign.left,
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              }).toList(),
+                        rows: branchRows,
+                      ),
+                    ),
+                  ),
+                ),
+
+                // RIGHT: PRODUCT TOTAL - STATIC
+                SizedBox(
+                  width: 125,
+                  child: DataTable(
+                    headingRowColor: WidgetStateProperty.all(
+                      Colors.indigo.shade50,
+                    ),
+                    border: TableBorder.all(color: Colors.grey.shade300),
+                    columnSpacing: 0,
+                    horizontalMargin: 4,
+                    headingRowHeight: 65,
+                    dataRowMinHeight: 65,
+                    dataRowMaxHeight: 65,
+                    columns: const [
+                      DataColumn(
+                        columnWidth: FixedColumnWidth(117),
+                        numeric: false,
+                        label: Text(
+                          'Product Total',
                           style: TextStyle(
                             fontWeight: FontWeight.bold,
                             color: Colors.indigo,
                           ),
                         ),
                       ),
-                      ...branchIds.map((branchId) {
-                        return DataCell(
-                          Text(
-                            formatAmount(
-                              branchTotals[branchId] ?? 0.0,
-                            ),
-                          ),
-                        );
-                      }),
-                      DataCell(
-                        Text(
-                          formatAmount(grandTotal),
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: Colors.indigo,
-                          ),
-                        ),
-                      ),
                     ],
+                    rows: totalRows,
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
-  },
-);
   }
-    }
+}

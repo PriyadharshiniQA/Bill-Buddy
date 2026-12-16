@@ -16,7 +16,7 @@ class BranchWiseDonutChart extends StatefulWidget {
 }
 
 class _BranchWiseDonutChartState extends State<BranchWiseDonutChart> {
-  int? selectedBranchId;
+  int? hoveredBranchId;
 
   final List<Color> chartColors = [
     Colors.blue,
@@ -26,6 +26,8 @@ class _BranchWiseDonutChartState extends State<BranchWiseDonutChart> {
     Colors.red,
     Colors.teal,
     Colors.pink,
+    Colors.lime,
+    Colors.teal
   ];
 
   // 1. Calculate Branch-wise Total Sales
@@ -74,6 +76,7 @@ class _BranchWiseDonutChartState extends State<BranchWiseDonutChart> {
   // 4. Create Donut Chart Sections
   List<PieChartSectionData> getBranchSections(
     Map<int, double> totals,
+    Map<int, String> branchNames,
     List<int> branchIds,
   ) {
     final double grandTotal = getGrandTotal(totals);
@@ -81,24 +84,48 @@ class _BranchWiseDonutChartState extends State<BranchWiseDonutChart> {
 
     return branchIds.map((branchId) {
       final double actualAmount = totals[branchId] ?? 0.0;
-
       final int index = branchIds.indexOf(branchId);
 
-      // Minimum visual size for small sales
       final double displayValue = actualAmount < minSliceValue
           ? minSliceValue
           : actualAmount;
 
+      final bool isHovered = hoveredBranchId == branchId;
+
       return PieChartSectionData(
         value: displayValue,
         title: '',
-        radius: selectedBranchId == branchId ? 85 : 75,
+        radius: isHovered ? 95 : 75,
         color: chartColors[index % chartColors.length],
         borderSide: const BorderSide(color: Colors.white, width: 2),
       );
     }).toList();
   }
 
+  String wrapBranchName(String name) {
+    const int maxChars = 9;
+
+    final words = name.split(' ');
+    final lines = <String>[];
+    String currentLine = '';
+
+    for (final word in words) {
+      if (currentLine.isEmpty) {
+        currentLine = word;
+      } else if ('$currentLine $word'.length <= maxChars) {
+        currentLine = '$currentLine $word';
+      } else {
+        lines.add(currentLine);
+        currentLine = word;
+      }
+    }
+
+    if (currentLine.isNotEmpty) {
+      lines.add(currentLine);
+    }
+
+    return lines.join('\n');
+  }
   // 5. Branch Legend
 
   Widget buildBranchLegend(
@@ -107,16 +134,17 @@ class _BranchWiseDonutChartState extends State<BranchWiseDonutChart> {
     List<int> branchIds,
   ) {
     return Wrap(
-      spacing: 15,
-      runSpacing: 12,
+      spacing: 20,
+      runSpacing: 14,
+      alignment: WrapAlignment.center,
       children: branchIds.map((branchId) {
         final int index = branchIds.indexOf(branchId);
         final double amount = totals[branchId] ?? 0.0;
 
         return Row(
           mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // Branch Color
             Container(
               width: 12,
               height: 12,
@@ -125,13 +153,24 @@ class _BranchWiseDonutChartState extends State<BranchWiseDonutChart> {
                 shape: BoxShape.circle,
               ),
             ),
-            const SizedBox(width: 6),
-            Flexible(
-              child: Text(
-                '${branchNames[branchId] ?? 'Unknown Branch'} - '
-                '₹${amount.toStringAsFixed(0)}',
-                style: const TextStyle(fontSize: 12),
-                softWrap: true,
+
+            const SizedBox(width: 7),
+
+            // Branch Name
+            Text(
+              branchNames[branchId] ?? 'Unknown Branch',
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+            ),
+
+            const SizedBox(width: 5),
+
+            // Sales Amount
+            Text(
+              '- ₹${amount.toStringAsFixed(0)}',
+              style: const TextStyle(
+                fontSize: 12,
+                // fontWeight: FontWeight.bold,
+                color: Colors.black,
               ),
             ),
           ],
@@ -152,11 +191,6 @@ class _BranchWiseDonutChartState extends State<BranchWiseDonutChart> {
         .map((entry) => entry.key)
         .toList();
 
-    if (selectedBranchId != null &&
-        !branchTotals.containsKey(selectedBranchId)) {
-      selectedBranchId = null;
-    }
-
     if (chartBranchIds.isEmpty) {
       return const SizedBox(
         height: 300,
@@ -176,53 +210,70 @@ class _BranchWiseDonutChartState extends State<BranchWiseDonutChart> {
           // DONUT CHART
           SizedBox(
             height: 350,
+
             child: Stack(
               alignment: Alignment.center,
               children: [
-                PieChart(
-                  PieChartData(
-                    sections: getBranchSections(branchTotals, chartBranchIds),
-                    centerSpaceRadius: 55,
-                    sectionsSpace: 3,
-                    pieTouchData: PieTouchData(
-                      touchCallback: (event, response) {
-                        if (response == null ||
-                            response.touchedSection == null) {
-                          return;
-                        }
+                MouseRegion(
+                  onExit: (_) {
+                    if (hoveredBranchId != null) {
+                      setState(() {
+                        hoveredBranchId = null;
+                      });
+                    }
+                  },
+                  child: PieChart(
+                    PieChartData(
+                      sections: getBranchSections(
+                        branchTotals,
+                        branchNames,
+                        chartBranchIds,
+                      ),
+                      centerSpaceRadius: 55,
+                      sectionsSpace: 3,
+                      pieTouchData: PieTouchData(
+                        touchCallback: (event, response) {
+                          if (event is FlPointerHoverEvent) {
+                            final int? index =
+                                response?.touchedSection?.touchedSectionIndex;
 
-                        final int index =
-                            response.touchedSection!.touchedSectionIndex;
+                            int? newHoveredBranchId;
 
-                        if (index < 0 || index >= chartBranchIds.length) {
-                          return;
-                        }
+                            if (index != null &&
+                                index >= 0 &&
+                                index < chartBranchIds.length) {
+                              newHoveredBranchId = chartBranchIds[index];
+                            }
 
-                        setState(() {
-                          selectedBranchId = chartBranchIds[index];
-                        });
-                      },
+                            if (hoveredBranchId != newHoveredBranchId) {
+                              setState(() {
+                                hoveredBranchId = newHoveredBranchId;
+                              });
+                            }
+                          }
+                        },
+                      ),
                     ),
                   ),
                 ),
-
+                // CENTER TOTAL
                 // CENTER TOTAL
                 Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
-                      selectedBranchId == null
-                          ? 'Total Sales'
-                          : branchNames[selectedBranchId] ?? 'Unknown Branch',
+                    const Text(
+                      'Total Sales',
                       textAlign: TextAlign.center,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
-                        fontWeight: FontWeight.w500,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
-                    const SizedBox(height: 5),
+
+                    const SizedBox(height: 8),
+
                     Text(
-                      '₹${(selectedBranchId == null ? getGrandTotal(branchTotals) : branchTotals[selectedBranchId] ?? 0.0).toStringAsFixed(2)}',
+                      '₹${getGrandTotal(branchTotals).toStringAsFixed(2)}',
                       style: const TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
@@ -231,13 +282,53 @@ class _BranchWiseDonutChartState extends State<BranchWiseDonutChart> {
                     ),
                   ],
                 ),
+                // 👇 இங்கே paste பண்ணுங்க
+                if (hoveredBranchId != null)
+                  Positioned(
+                    top: 5,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(8),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withOpacity(0.15),
+                            blurRadius: 5,
+                          ),
+                        ],
+                      ),
+                      child: Column(
+                        children: [
+                          Text(
+                            branchNames[hoveredBranchId] ?? 'Unknown',
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.black,
+                            ),
+                          ),
+                          Text(
+                            '₹${branchTotals[hoveredBranchId]!.toStringAsFixed(2)}',
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.black,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),
-
           // BRANCH LEGEND
           Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
             child: buildBranchLegend(branchTotals, branchNames, chartBranchIds),
           ),
         ],

@@ -314,7 +314,7 @@ class _SalesReportListState extends State<SalesReportList> {
             );
           } else {
             // All Managers + All Branch Managers
-            counterIds = await DatabaseTable.instance.getAllManagerCounterIds();
+            counterIds = await DatabaseTable.instance.getAllBranchManagerCounterIds();
           }
         } else if (userTypeId == 2) {
           // MANAGER

@@ -19,6 +19,24 @@ class reportsPage extends StatefulWidget {
 }
 
 class _reportsPageState extends State<reportsPage> {
+  int? userTypeId;
+  @override
+  void initState() {
+    super.initState();
+    loadUserType();
+  }
+
+  Future<void> loadUserType() async {
+    final db = DatabaseTable.instance;
+    final typeId = await db.getUserTypeId(widget.userId);
+
+    if (!mounted) return;
+
+    setState(() {
+      userTypeId = typeId;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -41,7 +59,7 @@ class _reportsPageState extends State<reportsPage> {
               child: ListTile(
                 leading: CircleAvatar(
                   radius: 20,
-                  backgroundColor: const Color.fromARGB(255, 237, 237, 237),
+                  backgroundColor: const Color.fromARGB(255, 238, 238, 238),
                   child: const Icon(
                     Icons.bar_chart,
                     color: Colors.indigo,
@@ -65,69 +83,53 @@ class _reportsPageState extends State<reportsPage> {
             ),
             SizedBox(height: 15),
 
-            Card(
-              elevation: 2,
-              child: ListTile(
-                leading: CircleAvatar(
-                  radius: 20,
-                  backgroundColor: const Color.fromARGB(255, 237, 237, 237),
-                  child: const Icon(
-                    Icons.trending_up,
-                    color: Colors.indigo,
-                    size: 25,
-                  ),
-                ),
-                title: const Text('Sales Report Analysis'),
-                trailing: const Icon(Icons.arrow_forward_ios, size: 16),
-                onTap: () async {
-                  // Step 1: Declare counterIds
-                  List<int> counterIds = [];
-
-                  final db = DatabaseTable.instance;
-
-                  // Step 2: Get user role
-                  final userTypeId = await db.getUserTypeId(widget.userId);
-
-                  // Step 3: Get counters based on role
-                  if (userTypeId == 1) {
-                    counterIds = await db.getAllManagerCounterIds();
-                  } else if (userTypeId == 2) {
-                    counterIds = await db.getManagerCounterIds(widget.userId);
-                  } else {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text(
-                          'Only Admin and Manager can access Sales Analysis',
-                        ),
-                        backgroundColor: Colors.red,
-                        behavior: SnackBarBehavior.floating,
-                      ),
-                      
-                    );
-                    return;
-                  }
-
-                  if (!mounted) return;
-
-                  // Step 4: Check counter list
-                  if (counterIds.isEmpty) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('No mapped counters found')),
-                    );
-                    return;
-                  }
-
-                  // Step 5: Navigate
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) =>
-                          SalesAnalysisPage(counterIds: counterIds),
+            if (userTypeId == 1 || userTypeId == 2)
+              Card(
+                elevation: 2,
+                child: ListTile(
+                  leading: CircleAvatar(
+                    radius: 20,
+                    backgroundColor: const Color.fromARGB(255, 238, 238, 238),
+                    child: const Icon(
+                      Icons.trending_up,
+                      color: Colors.indigo,
+                      size: 25,
                     ),
-                  );
-                },
+                  ),
+                  title: const Text('Sales Analysis'),
+                  trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+                  onTap: () async {
+                    final db = DatabaseTable.instance;
+
+                    List<int> counterIds = [];
+
+                    if (userTypeId == 1) {
+                      counterIds = await db.getAllBranchManagerCounterIds();
+                    } else if (userTypeId == 2) {
+                      counterIds = await db.getManagerCounterIds(widget.userId);
+                    }
+
+                    if (!mounted) return;
+
+                    if (counterIds.isEmpty) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('No mapped counters found'),
+                        ),
+                      );
+                      return;
+                    }
+
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) =>
+                            SalesAnalysisPage(counterIds: counterIds),
+                      ),
+                    );
+                  },
+                ),
               ),
-            ),
           ],
         ),
       ),

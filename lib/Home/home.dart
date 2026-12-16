@@ -101,7 +101,7 @@ class HomePageState extends State<HomePage> {
                 .getBranchManagerCounterIds(widget.selectedBranchManagerId!);
           } else {
             // All Managers + All Branch Managers
-            counterIds = await DatabaseTable.instance.getAllManagerCounterIds();
+            counterIds = await DatabaseTable.instance.getAllBranchManagerCounterIds();
           }
         }
         // MANAGER
