@@ -26,7 +26,15 @@ class _ProductBranchSalesTableState extends State<ProductBranchSalesTable> {
     super.dispose();
   }
 
+  //Amount format
+
   String formatAmount(double amount) {
+    if (amount == 0) {
+      return '';
+    }
+    if (amount == amount.toInt()) {
+      return '₹${amount.toInt()}';
+    }
     return '₹${amount.toStringAsFixed(2)}';
   }
 
@@ -64,7 +72,7 @@ class _ProductBranchSalesTableState extends State<ProductBranchSalesTable> {
       salesMatrix.putIfAbsent(productId, () => {});
 
       salesMatrix[productId]![branchId] =
-          (salesMatrix[productId]![branchId] ?? 0.0) + amount;
+          (salesMatrix[productId]![branchId] ?? 0) + amount;
     }
 
     // 3. Sort Products
@@ -74,15 +82,15 @@ class _ProductBranchSalesTableState extends State<ProductBranchSalesTable> {
 
     // 4. Calculate Branch-wise Total
 
-    final Map<int, double> branchTotals = {for (var id in branchIds) id: 0.0};
+    final Map<int, double> branchTotals = {for (var id in branchIds) id: 0};
 
-    double grandTotal = 0.0;
+    double grandTotal = 0;
 
     for (var productId in productIds) {
       for (var branchId in branchIds) {
-        final amount = salesMatrix[productId]?[branchId] ?? 0.0;
+        final amount = salesMatrix[productId]?[branchId] ?? 0;
 
-        branchTotals[branchId] = (branchTotals[branchId] ?? 0.0) + amount;
+        branchTotals[branchId] = (branchTotals[branchId] ?? 0) + amount;
 
         grandTotal += amount;
       }
@@ -116,10 +124,10 @@ class _ProductBranchSalesTableState extends State<ProductBranchSalesTable> {
         cells: branchIds.isEmpty
             ? [const DataCell(Text('-'))]
             : branchIds.map((branchId) {
-                final amount = salesMatrix[productId]?[branchId] ?? 0.0;
+                final amount = salesMatrix[productId]?[branchId] ?? 0;
                 return DataCell(
                   Align(
-                    alignment: Alignment.centerLeft,
+                    alignment: Alignment.centerRight,
                     child: Text(formatAmount(amount)),
                   ),
                 );
@@ -130,17 +138,17 @@ class _ProductBranchSalesTableState extends State<ProductBranchSalesTable> {
     // 7. Product Total Rows
 
     final totalRows = productIds.map((productId) {
-      double productTotal = 0.0;
+      double productTotal = 0;
 
       for (var branchId in branchIds) {
-        productTotal += salesMatrix[productId]?[branchId] ?? 0.0;
+        productTotal += salesMatrix[productId]?[branchId] ?? 0;
       }
 
       return DataRow(
         cells: [
           DataCell(
             Align(
-              alignment: Alignment.centerLeft,
+              alignment: Alignment.centerRight,
               child: Text(
                 formatAmount(productTotal),
                 style: const TextStyle(
@@ -184,8 +192,8 @@ class _ProductBranchSalesTableState extends State<ProductBranchSalesTable> {
             : branchIds.map((branchId) {
                 return DataCell(
                   Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(formatAmount(branchTotals[branchId] ?? 0.0)),
+                    alignment: Alignment.centerRight,
+                    child: Text(formatAmount(branchTotals[branchId] ?? 0)),
                   ),
                 );
               }).toList(),
@@ -199,11 +207,14 @@ class _ProductBranchSalesTableState extends State<ProductBranchSalesTable> {
         color: WidgetStateProperty.all(Colors.indigo.shade50),
         cells: [
           DataCell(
-            Text(
-              formatAmount(grandTotal),
-              style: const TextStyle(
-                fontWeight: FontWeight.bold,
-                color: Colors.indigo,
+            Align(
+              alignment: Alignment.centerRight,
+              child: Text(
+                formatAmount(grandTotal),
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: Colors.indigo,
+                ),
               ),
             ),
           ),
@@ -220,12 +231,12 @@ class _ProductBranchSalesTableState extends State<ProductBranchSalesTable> {
         final double availableBranchWidth = constraints.maxWidth - 90 - 125;
 
         final double calculatedWidth = branchIds.isEmpty
-            ? 120.0
+            ? 120
             : (availableBranchWidth - 8 - ((branchIds.length - 1) * 4)) /
                   branchIds.length;
 
         final double branchColumnWidth = calculatedWidth < 120
-            ? 120.0
+            ? 120
             : calculatedWidth;
 
         return Scrollbar(
@@ -299,7 +310,7 @@ class _ProductBranchSalesTableState extends State<ProductBranchSalesTable> {
                                   label: SizedBox(
                                     width: branchColumnWidth,
                                     child: Align(
-                                      alignment: Alignment.centerLeft,
+                                      alignment: Alignment.centerRight,
                                       child: Text(
                                         branches[branchId] ?? '',
                                         maxLines: 3,
@@ -337,11 +348,14 @@ class _ProductBranchSalesTableState extends State<ProductBranchSalesTable> {
                       DataColumn(
                         columnWidth: FixedColumnWidth(117),
                         numeric: false,
-                        label: Text(
-                          'Product Total',
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: Colors.indigo,
+                        label: Align(
+                          alignment: Alignment.centerRight,
+                          child: Text(
+                            'Product Total',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              color: Colors.indigo,
+                            ),
                           ),
                         ),
                       ),
