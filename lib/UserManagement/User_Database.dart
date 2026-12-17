@@ -1,4 +1,3 @@
-
 import 'package:billbuddy/DatabaseTable/database_table.dart';
 
 class UserDatabase {
@@ -16,7 +15,6 @@ class UserDatabase {
     required int isActive,
     List<int>? selectedCounterIds,
     List<int>? selectedBranchManagerIds,
-    
   }) async {
     final db = await DatabaseTable.instance.database;
 
@@ -42,9 +40,7 @@ class UserDatabase {
       );
 
       if (existingEmail.isNotEmpty) {
-        throw Exception(
-          'Email ID already exists. Please use another email.',
-        );
+        throw Exception('Email ID already exists. Please use another email.');
       }
 
       // Get selected role name
@@ -77,7 +73,6 @@ class UserDatabase {
 
         assignedCounterId = counterId;
       }
-
       // Branch Manager
       else if (roleName == 'branch manager') {
         if (counterIds.isEmpty) {
@@ -86,18 +81,14 @@ class UserDatabase {
 
         assignedCounterId = null;
       }
-
       // Manager
       else if (roleName == 'manager') {
         if (branchManagerIds.isEmpty) {
-          throw Exception(
-            'Please select at least one Branch Manager.',
-          );
+          throw Exception('Please select at least one Branch Manager.');
         }
 
         assignedCounterId = null;
       }
-
       // Admin
       else {
         assignedCounterId = null;
@@ -118,8 +109,10 @@ class UserDatabase {
       if (roleName == 'branch manager') {
         final uniqueCounterIds = counterIds.toSet().toList();
 
-        final placeholders =
-            List.filled(uniqueCounterIds.length, '?').join(',');
+        final placeholders = List.filled(
+          uniqueCounterIds.length,
+          '?',
+        ).join(',');
 
         final assignedCounters = await txn.rawQuery('''
           SELECT DISTINCT
@@ -141,18 +134,18 @@ class UserDatabase {
         ''', uniqueCounterIds);
 
         if (assignedCounters.isNotEmpty) {
-          final names = assignedCounters.map((row) =>
-            '${row['Counter_Name']} (Assigned to ${row['User_Name']})'
-          ).join('\n');
+          final names = assignedCounters
+              .map(
+                (row) =>
+                    '${row['Counter_Name']} (Assigned to ${row['User_Name']})',
+              )
+              .join('\n');
 
           throw Exception(
             'Some counters are already assigned to another Branch Manager:\n$names',
           );
         }
       }
-
- 
-
 
       // Branch Manager - Counter Mapping
       if (roleName == 'branch manager') {
@@ -253,12 +246,11 @@ class UserDatabase {
   // GET USER DETAILS BY USER ID
   // =========================================================
 
-  static Future<Map<String, dynamic>?> getUserById(
-    int userId,
-  ) async {
+  static Future<Map<String, dynamic>?> getUserById(int userId) async {
     final db = await DatabaseTable.instance.database;
 
-    final result = await db.rawQuery('''
+    final result = await db.rawQuery(
+      '''
       SELECT
         U.User_Id,
         U.User_Name,
@@ -294,7 +286,9 @@ class UserDatabase {
         ON U.User_TypeId = T.User_TypeId
 
       WHERE U.User_Id = ?
-    ''', [userId]);
+    ''',
+      [userId],
+    );
 
     if (result.isEmpty) {
       return null;
@@ -319,13 +313,13 @@ class UserDatabase {
   }
   // GET ACTIVE COUNTERS WITH ASSIGNMENT STATUS
 
+  static Future<List<Map<String, dynamic>>> getCountersWithAssignmentStatus({
+    int? excludeUserId,
+  }) async {
+    final db = await DatabaseTable.instance.database;
 
-static Future<List<Map<String, dynamic>>> getCountersWithAssignmentStatus({
-  int? excludeUserId,
-}) async {
-  final db = await DatabaseTable.instance.database;
-
-  return await db.rawQuery('''
+    return await db.rawQuery(
+      '''
     SELECT
       C.Counter_Id,
       C.Counter_Name,
@@ -361,15 +355,15 @@ static Future<List<Map<String, dynamic>>> getCountersWithAssignmentStatus({
       )
 
     ORDER BY C.Counter_Name ASC
-  ''', [excludeUserId, excludeUserId, excludeUserId]);
-}
+  ''',
+      [excludeUserId, excludeUserId, excludeUserId],
+    );
+  }
   // =========================================================
   // GET BRANCH MANAGER ASSIGNED COUNTER IDS
   // =========================================================
 
-  static Future<List<int>> getAssignedCounterIds(
-    int userId,
-  ) async {
+  static Future<List<int>> getAssignedCounterIds(int userId) async {
     final db = await DatabaseTable.instance.database;
 
     final result = await db.query(
@@ -379,9 +373,7 @@ static Future<List<Map<String, dynamic>>> getCountersWithAssignmentStatus({
       whereArgs: [userId],
     );
 
-    return result
-        .map((row) => row['Counter_Id'] as int)
-        .toList();
+    return result.map((row) => row['Counter_Id'] as int).toList();
   }
 
   // =========================================================
@@ -393,7 +385,8 @@ static Future<List<Map<String, dynamic>>> getCountersWithAssignmentStatus({
   ) async {
     final db = await DatabaseTable.instance.database;
 
-    final result = await db.rawQuery('''
+    final result = await db.rawQuery(
+      '''
       SELECT DISTINCT BM.User_Id
       FROM Manager_Mapping MM
 
@@ -401,38 +394,34 @@ static Future<List<Map<String, dynamic>>> getCountersWithAssignmentStatus({
         ON MM.BM_Id = BM.BM_Id
 
       WHERE MM.User_Id = ?
-    ''', [managerUserId]);
+    ''',
+      [managerUserId],
+    );
 
-    return result
-        .map((row) => row['User_Id'] as int)
-        .toList();
+    return result.map((row) => row['User_Id'] as int).toList();
   }
 
   // =========================================================
-// GET USER ACCESSIBLE COUNTER IDS FOR SALES REPORT
-// =========================================================
+  // GET USER ACCESSIBLE COUNTER IDS FOR SALES REPORT
+  // =========================================================
 
-static Future<List<int>> getSalesReportCounterIds(
-  int userId,
-  int userTypeId,
-) async {
-  final db = await DatabaseTable.instance.database;
+  static Future<List<int>> getSalesReportCounterIds(
+    int userId,
+    int userTypeId,
+  ) async {
+    final db = await DatabaseTable.instance.database;
 
-  // Admin - All Counters
-  if (userTypeId == 1) {
-    final result = await db.query(
-      'Counter',
-      columns: ['Counter_Id'],
-    );
+    // Admin - All Counters
+    if (userTypeId == 1) {
+      final result = await db.query('Counter', columns: ['Counter_Id']);
 
-    return result
-        .map((row) => row['Counter_Id'] as int)
-        .toList();
-  }
+      return result.map((row) => row['Counter_Id'] as int).toList();
+    }
 
-  // Manager - Counters under mapped Branch Managers
-  if (userTypeId == 2) {
-    final result = await db.rawQuery('''
+    // Manager - Counters under mapped Branch Managers
+    if (userTypeId == 2) {
+      final result = await db.rawQuery(
+        '''
       SELECT DISTINCT BM.Counter_Id
       FROM Manager_Mapping MM
 
@@ -440,45 +429,43 @@ static Future<List<int>> getSalesReportCounterIds(
         ON MM.BM_Id = BM.BM_Id
 
       WHERE MM.User_Id = ?
-    ''', [userId]);
+    ''',
+        [userId],
+      );
 
-    return result
-        .map((row) => row['Counter_Id'] as int)
-        .toList();
-  }
-
-  // Branch Manager - All assigned Counters
-  if (userTypeId == 3) {
-    final result = await db.query(
-      'BM_Mapping',
-      columns: ['Counter_Id'],
-      where: 'User_Id = ?',
-      whereArgs: [userId],
-    );
-
-    return result
-        .map((row) => row['Counter_Id'] as int)
-        .toList();
-  }
-
-  // Normal User - Single Counter
-  if (userTypeId == 4) {
-    final result = await db.query(
-      'Users',
-      columns: ['Counter_Id'],
-      where: 'User_Id = ?',
-      whereArgs: [userId],
-    );
-
-    if (result.isEmpty || result.first['Counter_Id'] == null) {
-      return [];
+      return result.map((row) => row['Counter_Id'] as int).toList();
     }
 
-    return [result.first['Counter_Id'] as int];
-  }
+    // Branch Manager - All assigned Counters
+    if (userTypeId == 3) {
+      final result = await db.query(
+        'BM_Mapping',
+        columns: ['Counter_Id'],
+        where: 'User_Id = ?',
+        whereArgs: [userId],
+      );
 
-  return [];
-}
+      return result.map((row) => row['Counter_Id'] as int).toList();
+    }
+
+    // Normal User - Single Counter
+    if (userTypeId == 4) {
+      final result = await db.query(
+        'Users',
+        columns: ['Counter_Id'],
+        where: 'User_Id = ?',
+        whereArgs: [userId],
+      );
+
+      if (result.isEmpty || result.first['Counter_Id'] == null) {
+        return [];
+      }
+
+      return [result.first['Counter_Id'] as int];
+    }
+
+    return [];
+  }
 
   // =========================================================
   // UPDATE USER
@@ -495,7 +482,6 @@ static Future<List<int>> getSalesReportCounterIds(
     List<int>? selectedBranchManagerIds,
     String? password,
     String? confirmPassword,
-
   }) async {
     final db = await DatabaseTable.instance.database;
 
@@ -530,7 +516,6 @@ static Future<List<int>> getSalesReportCounterIds(
 
         assignedCounterId = counterId;
       }
-
       // Branch Manager
       else if (roleName == 'branch manager') {
         if (counterIds.isEmpty) {
@@ -539,18 +524,14 @@ static Future<List<int>> getSalesReportCounterIds(
 
         assignedCounterId = null;
       }
-
       // Manager
       else if (roleName == 'manager') {
         if (branchManagerIds.isEmpty) {
-          throw Exception(
-            'Please select at least one Branch Manager.',
-          );
+          throw Exception('Please select at least one Branch Manager.');
         }
 
         assignedCounterId = null;
       }
-
       // Admin
       else {
         assignedCounterId = null;
@@ -564,6 +545,9 @@ static Future<List<int>> getSalesReportCounterIds(
         'User_TypeId': userTypeId,
         'Is_Active': isActive,
       };
+      print('========== UPDATE USER DEBUG ==========');
+      print('USER ID: $userId');
+      print('IS ACTIVE VALUE RECEIVED: $isActive');
 
       // Update password only when entered
       if (password != null && password.isNotEmpty) {
@@ -577,9 +561,21 @@ static Future<List<int>> getSalesReportCounterIds(
         where: 'User_Id = ?',
         whereArgs: [userId],
       );
+      
+      print('UPDATED ROWS: $updatedRows');
+
+      final verifyUser = await txn.query(
+        'Users',
+        columns: ['User_Id', 'User_Name', 'Is_Active'],
+        where: 'User_Id = ?',
+        whereArgs: [userId],
+      );
+
+      print('USER DATABASE AFTER UPDATE: $verifyUser');
 
       // Get existing Managers assigned to this Branch Manager
-      final previousManagerRows = await txn.rawQuery('''
+      final previousManagerRows = await txn.rawQuery(
+        '''
         SELECT DISTINCT MM.User_Id
         FROM Manager_Mapping MM
 
@@ -587,7 +583,9 @@ static Future<List<int>> getSalesReportCounterIds(
           ON MM.BM_Id = BM.BM_Id
 
         WHERE BM.User_Id = ?
-      ''', [userId]);
+      ''',
+        [userId],
+      );
 
       final previousManagerIds = previousManagerRows
           .map((row) => row['User_Id'] as int)
@@ -608,19 +606,12 @@ static Future<List<int>> getSalesReportCounterIds(
       );
 
       // Delete old Branch Manager Counter mappings
-      await txn.delete(
-        'BM_Mapping',
-        where: 'User_Id = ?',
-        whereArgs: [userId],
-      );
+      await txn.delete('BM_Mapping', where: 'User_Id = ?', whereArgs: [userId]);
 
       // Insert new Branch Manager Counter mappings
       if (roleName == 'branch manager') {
         for (final id in counterIds.toSet()) {
-          await txn.insert('BM_Mapping', {
-            'User_Id': userId,
-            'Counter_Id': id,
-          });
+          await txn.insert('BM_Mapping', {'User_Id': userId, 'Counter_Id': id});
         }
 
         // Restore previous Manager assignments
@@ -684,13 +675,13 @@ static Future<List<int>> getSalesReportCounterIds(
   // GET ALL ACTIVE BRANCH MANAGERS
   // =========================================================
 
- // Active Branch Managers with assignment status
-static Future<List<Map<String, dynamic>>> getBranchManagersWithAssignmentStatus({
-  int? excludeManagerUserId,
-}) async {
-  final db = await DatabaseTable.instance.database;
+  // Active Branch Managers with assignment status
+  static Future<List<Map<String, dynamic>>>
+  getBranchManagersWithAssignmentStatus({int? excludeManagerUserId}) async {
+    final db = await DatabaseTable.instance.database;
 
-  return await db.rawQuery('''
+    return await db.rawQuery(
+      '''
     SELECT
       U.User_Id,
       U.User_Name,
@@ -718,25 +709,26 @@ static Future<List<Map<String, dynamic>>> getBranchManagersWithAssignmentStatus(
       AND U.Is_Active = 1
 
     ORDER BY U.User_Name ASC
-  ''', [excludeManagerUserId, excludeManagerUserId]);
-}
+  ''',
+      [excludeManagerUserId, excludeManagerUserId],
+    );
+  }
   // =========================================================
   // GET ALREADY ASSIGNED COUNTERS
   // =========================================================
 
- 
-static Future<List<Map<String, dynamic>>> getAlreadyAssignedCounters(
-  List<int> counterIds, {
-  int? excludeUserId,
-}) async {
-  final db = await DatabaseTable.instance.database;
+  static Future<List<Map<String, dynamic>>> getAlreadyAssignedCounters(
+    List<int> counterIds, {
+    int? excludeUserId,
+  }) async {
+    final db = await DatabaseTable.instance.database;
 
-  if (counterIds.isEmpty) return [];
+    if (counterIds.isEmpty) return [];
 
-  final placeholders =
-      List.filled(counterIds.length, '?').join(',');
+    final placeholders = List.filled(counterIds.length, '?').join(',');
 
-  return await db.rawQuery('''
+    return await db.rawQuery(
+      '''
     SELECT DISTINCT
       C.Counter_Id,
       C.Counter_Name,
@@ -753,35 +745,32 @@ static Future<List<Map<String, dynamic>>> getAlreadyAssignedCounters(
     WHERE C.Counter_Id IN ($placeholders)
       AND (? IS NULL OR U.User_Id != ?)
 
-  ''', [
-    ...counterIds,
-    excludeUserId,
-    excludeUserId,
-  ]);
-}
-
-  // Check whether Branch Managers are already assigned
-static Future<List<Map<String, dynamic>>> getAlreadyAssignedBranchManagers(
-  List<int> branchManagerIds, {
-  int? excludeManagerUserId,
-}) async {
-  final db = await DatabaseTable.instance.database;
-
-  if (branchManagerIds.isEmpty) return [];
-
-  final placeholders =
-      List.filled(branchManagerIds.length, '?').join(',');
-
-  final args = <dynamic>[...branchManagerIds];
-
-  String excludeCondition = '';
-
-  if (excludeManagerUserId != null) {
-    excludeCondition = 'AND MM.User_Id != ?';
-    args.add(excludeManagerUserId);
+  ''',
+      [...counterIds, excludeUserId, excludeUserId],
+    );
   }
 
-  return await db.rawQuery('''
+  // Check whether Branch Managers are already assigned
+  static Future<List<Map<String, dynamic>>> getAlreadyAssignedBranchManagers(
+    List<int> branchManagerIds, {
+    int? excludeManagerUserId,
+  }) async {
+    final db = await DatabaseTable.instance.database;
+
+    if (branchManagerIds.isEmpty) return [];
+
+    final placeholders = List.filled(branchManagerIds.length, '?').join(',');
+
+    final args = <dynamic>[...branchManagerIds];
+
+    String excludeCondition = '';
+
+    if (excludeManagerUserId != null) {
+      excludeCondition = 'AND MM.User_Id != ?';
+      args.add(excludeManagerUserId);
+    }
+
+    return await db.rawQuery('''
     SELECT DISTINCT
       BM_User.User_Id,
       BM_User.User_Name
@@ -793,5 +782,5 @@ static Future<List<Map<String, dynamic>>> getAlreadyAssignedBranchManagers(
     WHERE BM.User_Id IN ($placeholders)
       $excludeCondition
   ''', args);
-}
+  }
 }

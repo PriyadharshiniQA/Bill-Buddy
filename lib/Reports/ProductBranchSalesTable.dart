@@ -59,6 +59,12 @@ class _ProductBranchSalesTableState extends State<ProductBranchSalesTable> {
     final Map<int, Map<int, double>> salesMatrix = {};
 
     for (var row in widget.salesData) {
+      // Inactive products skip
+      final int isActive = (row['Is_Active'] as num?)?.toInt() ?? 0;
+
+      if (isActive != 1) {
+        continue;
+      }
       final int productId = (row['Item_Menu_Id'] as num).toInt();
 
       final int branchId = (row['Branch_Manager_Id'] as num).toInt();

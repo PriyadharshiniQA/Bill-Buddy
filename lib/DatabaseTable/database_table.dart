@@ -662,6 +662,7 @@ Future<List<int>> getAllBranchManagerCounterIds() async {
     SELECT
       IM.Item_Menu_Id,
       IM.Item_Name,
+      IM.Is_Active,
 
       BM.User_Id AS Branch_Manager_Id,
       U.User_Name AS Branch_Manager_Name,
@@ -686,6 +687,7 @@ Future<List<int>> getAllBranchManagerCounterIds() async {
     WHERE BH.Counter_Id IN ($placeholders)
       AND date(BH.Bill_Date) >= date(?)
       AND date(BH.Bill_Date) <= date(?)
+      AND IM.Is_Active = 1 
       AND U.User_TypeId = 3
       AND U.Is_Active = 1
 

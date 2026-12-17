@@ -169,6 +169,7 @@ class _ProductCounterSalesReportState extends State<ProductCounterSalesReport> {
         SELECT Counter_Id, Counter_Name
         FROM Counter
         WHERE Counter_Id IN ($placeholders)
+        AND Is_Active = 1
         ORDER BY Counter_Name
       ''', uniqueIds);
 
@@ -178,6 +179,15 @@ class _ProductCounterSalesReportState extends State<ProductCounterSalesReport> {
       counterIds = assignedCounters
           .map((counter) => (counter['Counter_Id'] as num).toInt())
           .toList();
+      // 3. Load all active products
+      final productResult = await db.rawQuery('''
+  SELECT Item_Menu_Id, Item_Name
+  FROM Items_Menu
+  WHERE Is_Active = 1
+  ORDER BY Item_Name
+''');
+
+      products = List<Map<String, dynamic>>.from(productResult);
 
       debugPrint('Assigned Counters: $assignedCounters');
 
@@ -199,12 +209,13 @@ class _ProductCounterSalesReportState extends State<ProductCounterSalesReport> {
 
         final int counterId = (row['Counter_Id'] as num).toInt();
 
-        final String productName = row['Item_Name'].toString();
-
         final double salesAmount = (row['Product_Sales'] as num).toDouble();
 
-        if (!products.any((product) => product['Item_Menu_Id'] == productId)) {
-          products.add({'Item_Menu_Id': productId, 'Item_Name': productName});
+        // Store sales only for active products
+        if (!products.any(
+          (product) => (product['Item_Menu_Id'] as num).toInt() == productId,
+        )) {
+          continue;
         }
 
         productCounterSales.putIfAbsent(productId, () => {});
@@ -271,7 +282,14 @@ class _ProductCounterSalesReportState extends State<ProductCounterSalesReport> {
   }
 
   String formatAmount(double amount) {
-    return '₹${amount.toStringAsFixed(2)}';
+    if (amount == 0) {
+      return '';
+    }
+    if (amount == amount.toInt()) {
+      return '₹${amount.toInt()}';
+    } else {
+      return '₹${amount.toStringAsFixed(2)}';
+    }
   }
 
   // --------------------------------------------------
@@ -429,7 +447,7 @@ class _ProductCounterSalesReportState extends State<ProductCounterSalesReport> {
         cells: [
           DataCell(
             SizedBox(
-              width: 82,
+              width: 160,
               child: Text(
                 product['Item_Name'].toString(),
                 maxLines: 3,
@@ -468,7 +486,7 @@ class _ProductCounterSalesReportState extends State<ProductCounterSalesReport> {
   // COUNTER TABLE - MIDDLE SCROLLABLE
   // --------------------------------------------------
 
-  List<DataRow> buildCounterRows() {
+  List<DataRow> buildCounterRows(double counterColumnWidth) {
     final rows = products.map((product) {
       final int productId = (product['Item_Menu_Id'] as num).toInt();
 
@@ -478,14 +496,14 @@ class _ProductCounterSalesReportState extends State<ProductCounterSalesReport> {
             : counterIds.map((counterId) {
                 final amount =
                     productCounterSales[productId]?[counterId] ?? 0.0;
+
                 return DataCell(
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 100),
+                  Container(
+                    width: counterColumnWidth,
+                    alignment: Alignment.centerRight,
                     child: Text(
                       formatAmount(amount),
-                      maxLines: 1,
-                      softWrap: false,
-                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.right,
                       style: GoogleFonts.poppins(fontSize: 13),
                     ),
                   ),
@@ -501,10 +519,12 @@ class _ProductCounterSalesReportState extends State<ProductCounterSalesReport> {
             ? [const DataCell(Text('-'))]
             : counterIds.map((counterId) {
                 return DataCell(
-                  Align(
-                    alignment: Alignment.centerLeft,
+                  Container(
+                    width: counterColumnWidth,
+                    alignment: Alignment.centerRight,
                     child: Text(
                       formatAmount(counterTotals[counterId] ?? 0.0),
+                      textAlign: TextAlign.right,
                       style: GoogleFonts.poppins(
                         fontWeight: FontWeight.bold,
                         fontSize: 13,
@@ -531,11 +551,12 @@ class _ProductCounterSalesReportState extends State<ProductCounterSalesReport> {
         cells: [
           DataCell(
             Align(
-              alignment: Alignment.centerLeft,
+              alignment: Alignment.centerRight,
               child: SizedBox(
                 width: 120,
                 child: Text(
                   formatAmount(productTotals[productId] ?? 0.0),
+                  textAlign: TextAlign.right,
                   maxLines: 1,
                   softWrap: false,
                   overflow: TextOverflow.ellipsis,
@@ -558,9 +579,10 @@ class _ProductCounterSalesReportState extends State<ProductCounterSalesReport> {
         cells: [
           DataCell(
             Align(
-              alignment: Alignment.centerLeft,
+              alignment: Alignment.centerRight,
               child: Text(
                 formatAmount(grandTotal),
+                textAlign: TextAlign.right,
                 style: GoogleFonts.poppins(
                   fontWeight: FontWeight.bold,
                   color: Colors.indigo,
@@ -583,7 +605,7 @@ class _ProductCounterSalesReportState extends State<ProductCounterSalesReport> {
   Widget buildSalesTable() {
     return LayoutBuilder(
       builder: (context, constraints) {
-        const double leftWidth = 100;
+        const double leftWidth = 180;
         const double rightWidth = 140;
 
         final double availableMiddleWidth =
@@ -594,15 +616,9 @@ class _ProductCounterSalesReportState extends State<ProductCounterSalesReport> {
         // Minimum width for each counter column.
         final double counterColumnWidth = counterIds.isEmpty
             ? availableMiddleWidth
-            : (availableMiddleWidth / counterIds.length < 120
-                  ? 120
-                  : availableMiddleWidth / counterIds.length);
+            : (availableMiddleWidth - 24) / counterIds.length;
 
-        final double middleTableWidth = counterIds.isEmpty
-            ? availableMiddleWidth
-            : (counterColumnWidth * counterIds.length) +
-                  (counterIds.length * 4) +
-                  16;
+        final double middleTableWidth = availableMiddleWidth;
 
         return Container(
           width: double.infinity,
@@ -635,7 +651,7 @@ class _ProductCounterSalesReportState extends State<ProductCounterSalesReport> {
                       ),
                       border: TableBorder.all(color: Colors.grey.shade300),
                       columnSpacing: 0,
-                      horizontalMargin: 2,
+                      horizontalMargin: 0,
                       headingRowHeight: 65,
                       dataRowMinHeight: 65,
                       dataRowMaxHeight: 65,
@@ -643,7 +659,7 @@ class _ProductCounterSalesReportState extends State<ProductCounterSalesReport> {
                         DataColumn(
                           columnWidth: FixedColumnWidth(90),
                           label: SizedBox(
-                            width: 82,
+                            width: 160,
                             child: Text(
                               'Products',
                               maxLines: 2,
@@ -674,53 +690,56 @@ class _ProductCounterSalesReportState extends State<ProductCounterSalesReport> {
                         scrollDirection: Axis.horizontal,
                         child: SizedBox(
                           width: middleTableWidth,
-                          child: DataTable(
-                            headingRowColor: WidgetStateProperty.all(
-                              Colors.indigo.shade50,
-                            ),
-                            border: TableBorder.all(
-                              color: Colors.grey.shade300,
-                            ),
-                            columnSpacing: 4,
-                            horizontalMargin: 4,
-                            headingRowHeight: 65,
-                            dataRowMinHeight: 65,
-                            dataRowMaxHeight: 65,
-                            columns: counterIds.isEmpty
-                                ? [
-                                    const DataColumn(
-                                      label: SizedBox(
-                                        width: 120,
-                                        child: Text('No Counters'),
+                          child: ClipRect(
+                            child: DataTable(
+                              headingRowColor: WidgetStateProperty.all(
+                                Colors.indigo.shade50,
+                              ),
+                              border: TableBorder.all(
+                                color: Colors.grey.shade300,
+                              ),
+                              columnSpacing: 4,
+                              horizontalMargin: 4,
+                              headingRowHeight: 65,
+                              dataRowMinHeight: 65,
+                              dataRowMaxHeight: 65,
+                              columns: counterIds.isEmpty
+                                  ? [
+                                      const DataColumn(
+                                        label: SizedBox(
+                                          width: 120,
+                                          child: Text('No Counters'),
+                                        ),
                                       ),
-                                    ),
-                                  ]
-                                : assignedCounters.map((counter) {
-                                    return DataColumn(
-                                      numeric: false,
-                                      columnWidth: FixedColumnWidth(
-                                        counterColumnWidth,
-                                      ),
-                                      label: SizedBox(
-                                        width: counterColumnWidth,
-                                        child: Align(
-                                          alignment: Alignment.centerLeft,
-                                          child: Text(
-                                            counter['Counter_Name'].toString(),
-                                            maxLines: 3,
-                                            softWrap: true,
-                                            overflow: TextOverflow.ellipsis,
-                                            textAlign: TextAlign.left,
-                                            style: GoogleFonts.poppins(
-                                              fontWeight: FontWeight.bold,
-                                              fontSize: 13,
+                                    ]
+                                  : assignedCounters.map((counter) {
+                                      return DataColumn(
+                                        numeric: false,
+                                        columnWidth: FixedColumnWidth(
+                                          counterColumnWidth,
+                                        ),
+                                        label: SizedBox(
+                                          width: counterColumnWidth,
+                                          child: Align(
+                                            alignment: Alignment.centerRight,
+                                            child: Text(
+                                              counter['Counter_Name']
+                                                  .toString(),
+                                              maxLines: 3,
+                                              softWrap: true,
+                                              overflow: TextOverflow.ellipsis,
+                                              textAlign: TextAlign.left,
+                                              style: GoogleFonts.poppins(
+                                                fontWeight: FontWeight.bold,
+                                                fontSize: 13,
+                                              ),
                                             ),
                                           ),
                                         ),
-                                      ),
-                                    );
-                                  }).toList(),
-                            rows: buildCounterRows(),
+                                      );
+                                    }).toList(),
+                              rows: buildCounterRows(counterColumnWidth),
+                            ),
                           ),
                         ),
                       ),
@@ -746,12 +765,19 @@ class _ProductCounterSalesReportState extends State<ProductCounterSalesReport> {
                         DataColumn(
                           columnWidth: FixedColumnWidth(132),
                           numeric: false,
-                          label: Text(
-                            'Product Total',
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              color: Colors.indigo,
-                              fontSize: 13,
+                          label: SizedBox(
+                            width: 132,
+                            child: Align(
+                              alignment: Alignment.centerRight,
+                              child: Text(
+                                'Product Total',
+                                textAlign: TextAlign.right,
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.indigo,
+                                  fontSize: 13,
+                                ),
+                              ),
                             ),
                           ),
                         ),
@@ -797,16 +823,6 @@ class _ProductCounterSalesReportState extends State<ProductCounterSalesReport> {
                 ? Center(
                     child: Text(
                       'No counters assigned to this Branch Manager',
-                      style: GoogleFonts.poppins(
-                        fontSize: 14,
-                        color: Colors.grey,
-                      ),
-                    ),
-                  )
-                : products.isEmpty
-                ? Center(
-                    child: Text(
-                      'No sales found for the selected filters',
                       style: GoogleFonts.poppins(
                         fontSize: 14,
                         color: Colors.grey,
