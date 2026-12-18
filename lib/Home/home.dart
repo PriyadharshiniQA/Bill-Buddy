@@ -1,5 +1,6 @@
 import 'package:billbuddy/DatabaseTable/database_table.dart';
 import 'package:billbuddy/Reports/SalesReportPage.dart';
+import 'package:billbuddy/Sounds/achievement_sound.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
@@ -101,7 +102,8 @@ class HomePageState extends State<HomePage> {
                 .getBranchManagerCounterIds(widget.selectedBranchManagerId!);
           } else {
             // All Managers + All Branch Managers
-            counterIds = await DatabaseTable.instance.getAllBranchManagerCounterIds();
+            counterIds = await DatabaseTable.instance
+                .getAllBranchManagerCounterIds();
           }
         }
         // MANAGER
@@ -370,6 +372,15 @@ class HomePageState extends State<HomePage> {
                   );
                 },
               ),
+              const SizedBox(height: 20),
+
+              // ElevatedButton.icon(
+              //   onPressed: () async {
+              //     await AchievementSound.play();
+              //   },
+              //   icon: const Icon(Icons.music_note),
+              //   label: const Text('Test Achievement Sound'),
+              // ),
             ],
           ),
         ),

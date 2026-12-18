@@ -3,11 +3,13 @@ import 'package:flutter/material.dart';
 class ProductBranchSalesTable extends StatefulWidget {
   final List<Map<String, dynamic>> salesData;
   final List<Map<String, dynamic>> branchData;
+  final List<Map<String, dynamic>> activeProducts;
 
   const ProductBranchSalesTable({
     super.key,
     required this.salesData,
     required this.branchData,
+    required this.activeProducts,
   });
 
   @override
@@ -54,32 +56,37 @@ class _ProductBranchSalesTableState extends State<ProductBranchSalesTable> {
 
     // 2. Product Sales Matrix
 
-    final Map<int, String> products = {};
+   // 1. Get all active products
+final Map<int, String> products = {};
 
-    final Map<int, Map<int, double>> salesMatrix = {};
+for (var product in widget.activeProducts) {
+  final int productId =
+      (product['Item_Menu_Id'] as num).toInt();
 
-    for (var row in widget.salesData) {
-      // Inactive products skip
-      final int isActive = (row['Is_Active'] as num?)?.toInt() ?? 0;
+  final String productName =
+      product['Item_Name'].toString();
 
-      if (isActive != 1) {
-        continue;
-      }
-      final int productId = (row['Item_Menu_Id'] as num).toInt();
+  products[productId] = productName;
+}
 
-      final int branchId = (row['Branch_Manager_Id'] as num).toInt();
+// 2. Get sales details
+final Map<int, Map<int, double>> salesMatrix = {};
 
-      final String productName = row['Item_Name'].toString();
+for (var row in widget.salesData) {
+  final int productId =
+      (row['Item_Menu_Id'] as num).toInt();
 
-      final double amount = (row['TotalSales'] as num).toDouble();
+  final int branchId =
+      (row['Branch_Manager_Id'] as num).toInt();
 
-      products[productId] = productName;
+  final double amount =
+      (row['TotalSales'] as num).toDouble();
 
-      salesMatrix.putIfAbsent(productId, () => {});
+  salesMatrix.putIfAbsent(productId, () => {});
 
-      salesMatrix[productId]![branchId] =
-          (salesMatrix[productId]![branchId] ?? 0) + amount;
-    }
+  salesMatrix[productId]![branchId] =
+      (salesMatrix[productId]![branchId] ?? 0) + amount;
+}
 
     // 3. Sort Products
 
@@ -266,9 +273,9 @@ class _ProductBranchSalesTableState extends State<ProductBranchSalesTable> {
                     border: TableBorder.all(color: Colors.grey.shade300),
                     columnSpacing: 0,
                     horizontalMargin: 4,
-                    headingRowHeight: 65,
-                    dataRowMinHeight: 65,
-                    dataRowMaxHeight: 65,
+                    headingRowHeight: 45,
+                    dataRowMinHeight: 40,
+                    dataRowMaxHeight: 40,
                     columns: const [
                       DataColumn(
                         columnWidth: FixedColumnWidth(82),
@@ -298,9 +305,9 @@ class _ProductBranchSalesTableState extends State<ProductBranchSalesTable> {
                         border: TableBorder.all(color: Colors.grey.shade300),
                         columnSpacing: 4,
                         horizontalMargin: 4,
-                        headingRowHeight: 65,
-                        dataRowMinHeight: 65,
-                        dataRowMaxHeight: 65,
+                        headingRowHeight: 45,
+                        dataRowMinHeight: 40,
+                        dataRowMaxHeight: 40,
                         columns: branchIds.isEmpty
                             ? [
                                 const DataColumn(
@@ -347,9 +354,9 @@ class _ProductBranchSalesTableState extends State<ProductBranchSalesTable> {
                     border: TableBorder.all(color: Colors.grey.shade300),
                     columnSpacing: 0,
                     horizontalMargin: 4,
-                    headingRowHeight: 65,
-                    dataRowMinHeight: 65,
-                    dataRowMaxHeight: 65,
+                    headingRowHeight: 45,
+                    dataRowMinHeight: 40,
+                    dataRowMaxHeight: 40,
                     columns: const [
                       DataColumn(
                         columnWidth: FixedColumnWidth(117),

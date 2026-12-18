@@ -1,7 +1,10 @@
-import 'package:billbuddy/DatabaseTable/database_table.dart';
+import 'package:billbuddy/Reports/ProductWiseDonutChart.dart';
+import 'package:billbuddy/Reports/product_wise_donut_chartForBM.dart';
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
+
+import 'package:billbuddy/DatabaseTable/database_table.dart';
+import 'package:billbuddy/Reports/counter_wise_donut_chart.dart';
 
 class ProductCounterSalesReport extends StatefulWidget {
   final int userId;
@@ -31,20 +34,25 @@ class _ProductCounterSalesReportState extends State<ProductCounterSalesReport> {
   String selectedPaymentMode = 'All';
 
   List<int> counterIds = [];
+
   List<Map<String, dynamic>> assignedCounters = [];
+
   List<Map<String, dynamic>> products = [];
+
   List<String> paymentModes = ['All'];
 
-  // Product ID -> Counter ID -> Sales Amount
   Map<int, Map<int, double>> productCounterSales = {};
 
   Map<int, double> productTotals = {};
+
   Map<int, double> counterTotals = {};
 
   double grandTotal = 0;
 
   final ScrollController horizontalController = ScrollController();
+
   final ScrollController verticalController = ScrollController();
+  
 
   @override
   void initState() {
@@ -52,9 +60,11 @@ class _ProductCounterSalesReportState extends State<ProductCounterSalesReport> {
 
     fromDate = widget.fromDate;
     toDate = widget.toDate;
+
     selectedPaymentMode = widget.selectedPaymentMode;
 
     loadPaymentModes();
+
     loadProductCounterSales();
   }
 
@@ -62,11 +72,36 @@ class _ProductCounterSalesReportState extends State<ProductCounterSalesReport> {
   void dispose() {
     horizontalController.dispose();
     verticalController.dispose();
+
     super.dispose();
   }
 
   // --------------------------------------------------
-  // LOAD PAYMENT MODES
+  // 1. FORMAT AMOUNT
+  // --------------------------------------------------
+
+  String formatAmount(double amount) {
+    if (amount == 0) {
+      return '';
+    }
+
+    if (amount == amount.toInt()) {
+      return '₹${amount.toInt()}';
+    }
+
+    return '₹${amount.toStringAsFixed(2)}';
+  }
+
+  // --------------------------------------------------
+  // 2. FORMAT DATE
+  // --------------------------------------------------
+
+  String formatDate(DateTime date) {
+    return DateFormat('dd-MM-yyyy').format(date);
+  }
+
+  // --------------------------------------------------
+  // 3. LOAD PAYMENT MODES
   // --------------------------------------------------
 
   Future<void> loadPaymentModes() async {
@@ -99,7 +134,7 @@ class _ProductCounterSalesReportState extends State<ProductCounterSalesReport> {
   }
 
   // --------------------------------------------------
-  // DATE PICKER
+  // 4. DATE PICKER
   // --------------------------------------------------
 
   Future<void> selectDate({required bool isFromDate}) async {
@@ -130,7 +165,7 @@ class _ProductCounterSalesReportState extends State<ProductCounterSalesReport> {
   }
 
   // --------------------------------------------------
-  // LOAD PRODUCT COUNTER SALES
+  // 5. LOAD PRODUCT COUNTER SALES
   // --------------------------------------------------
 
   Future<void> loadProductCounterSales() async {
@@ -142,27 +177,29 @@ class _ProductCounterSalesReportState extends State<ProductCounterSalesReport> {
       counterIds = [];
       assignedCounters = [];
       products = [];
+
       productCounterSales = {};
       productTotals = {};
       counterTotals = {};
+
       grandTotal = 0;
     });
 
     try {
       final db = await DatabaseTable.instance.database;
 
-      // 1. Get Branch Manager assigned counter IDs
+      // Get Branch Manager assigned counter IDs
+
       final ids = await DatabaseTable.instance.getBranchManagerCounterIds(
         widget.userId,
       );
 
       final uniqueIds = List<int>.from(ids).toSet().toList();
 
-      debugPrint('Assigned Counter IDs: $uniqueIds');
-
       if (uniqueIds.isEmpty) return;
 
-      // 2. Get counter names
+      // Get assigned counter names
+
       final placeholders = List.filled(uniqueIds.length, '?').join(',');
 
       final counterResult = await db.rawQuery('''
@@ -173,27 +210,27 @@ class _ProductCounterSalesReportState extends State<ProductCounterSalesReport> {
         ORDER BY Counter_Name
       ''', uniqueIds);
 
-      assignedCounters = counterResult;
+      assignedCounters = List<Map<String, dynamic>>.from(counterResult);
 
-      // Keep counter IDs in the same order as displayed counter names.
       counterIds = assignedCounters
           .map((counter) => (counter['Counter_Id'] as num).toInt())
           .toList();
-      // 3. Load all active products
+
+      // Get all active products
+
       final productResult = await db.rawQuery('''
-  SELECT Item_Menu_Id, Item_Name
-  FROM Items_Menu
-  WHERE Is_Active = 1
-  ORDER BY Item_Name
-''');
+        SELECT Item_Menu_Id, Item_Name
+        FROM Items_Menu
+        WHERE Is_Active = 1
+        ORDER BY Item_Name
+      ''');
 
       products = List<Map<String, dynamic>>.from(productResult);
 
-      debugPrint('Assigned Counters: $assignedCounters');
-
       if (counterIds.isEmpty) return;
 
-      // 3. Get product sales
+      // Get product sales
+
       final salesData = await DatabaseTable.instance.getProductSales(
         counterIds: counterIds,
         fromDate: fromDate,
@@ -201,33 +238,28 @@ class _ProductCounterSalesReportState extends State<ProductCounterSalesReport> {
         paymentMode: selectedPaymentMode,
       );
 
-      debugPrint('Product Sales Data: $salesData');
+      // Prepare product-counter sales matrix
 
-      // 4. Prepare product-counter sales matrix
       for (final row in salesData) {
         final int productId = (row['Item_Menu_Id'] as num).toInt();
 
         final int counterId = (row['Counter_Id'] as num).toInt();
 
-        final double salesAmount = (row['Product_Sales'] as num).toDouble();
-
-        // Store sales only for active products
-        if (!products.any(
-          (product) => (product['Item_Menu_Id'] as num).toInt() == productId,
-        )) {
-          continue;
-        }
+        final double amount = (row['Product_Sales'] as num).toDouble();
 
         productCounterSales.putIfAbsent(productId, () => {});
 
-        productCounterSales[productId]![counterId] = salesAmount;
+        productCounterSales[productId]![counterId] = amount;
       }
 
-      // 5. Sort products by name
+      // Sort products by name
+
       products.sort(
         (a, b) =>
             a['Item_Name'].toString().compareTo(b['Item_Name'].toString()),
       );
+
+      // Calculate totals
 
       calculateTotals();
     } catch (e) {
@@ -247,12 +279,14 @@ class _ProductCounterSalesReportState extends State<ProductCounterSalesReport> {
   }
 
   // --------------------------------------------------
-  // CALCULATE TOTALS
+  // 6. CALCULATE TOTALS
   // --------------------------------------------------
 
   void calculateTotals() {
     productTotals = {};
-    counterTotals = {for (final id in counterIds) id: 0.0};
+
+    counterTotals = {for (var id in counterIds) id: 0};
+
     grandTotal = 0;
 
     for (final product in products) {
@@ -261,39 +295,21 @@ class _ProductCounterSalesReportState extends State<ProductCounterSalesReport> {
       double productTotal = 0;
 
       for (final counterId in counterIds) {
-        final amount = productCounterSales[productId]?[counterId] ?? 0.0;
+        final amount = productCounterSales[productId]?[counterId] ?? 0;
 
         productTotal += amount;
 
-        counterTotals[counterId] = (counterTotals[counterId] ?? 0.0) + amount;
+        counterTotals[counterId] = (counterTotals[counterId] ?? 0) + amount;
       }
 
       productTotals[productId] = productTotal;
+
       grandTotal += productTotal;
     }
   }
 
   // --------------------------------------------------
-  // FORMATTING
-  // --------------------------------------------------
-
-  String formatDate(DateTime date) {
-    return DateFormat('dd-MM-yyyy').format(date);
-  }
-
-  String formatAmount(double amount) {
-    if (amount == 0) {
-      return '';
-    }
-    if (amount == amount.toInt()) {
-      return '₹${amount.toInt()}';
-    } else {
-      return '₹${amount.toStringAsFixed(2)}';
-    }
-  }
-
-  // --------------------------------------------------
-  // DATE FILTER WIDGET
+  // 7. DATE FILTER WIDGET
   // --------------------------------------------------
 
   Widget dateFilter({
@@ -320,14 +336,11 @@ class _ProductCounterSalesReportState extends State<ProductCounterSalesReport> {
                 children: [
                   Text(
                     label,
-                    style: GoogleFonts.poppins(
-                      fontSize: 13,
-                      color: Colors.grey.shade600,
-                    ),
+                    style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
                   ),
                   Text(
                     formatDate(date),
-                    style: GoogleFonts.poppins(
+                    style: const TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
                     ),
@@ -342,7 +355,7 @@ class _ProductCounterSalesReportState extends State<ProductCounterSalesReport> {
   }
 
   // --------------------------------------------------
-  // FILTER SECTION
+  // 8. FILTER SECTION
   // --------------------------------------------------
 
   Widget buildFilters() {
@@ -388,10 +401,7 @@ class _ProductCounterSalesReportState extends State<ProductCounterSalesReport> {
                 ),
               ),
               items: paymentModes.map((mode) {
-                return DropdownMenuItem<String>(
-                  value: mode,
-                  child: Text(mode, style: GoogleFonts.poppins(fontSize: 13)),
-                );
+                return DropdownMenuItem<String>(value: mode, child: Text(mode));
               }).toList(),
               onChanged: (value) {
                 if (value != null) {
@@ -438,7 +448,7 @@ class _ProductCounterSalesReportState extends State<ProductCounterSalesReport> {
   }
 
   // --------------------------------------------------
-  // PRODUCTS TABLE - LEFT STATIC
+  // 9. PRODUCT ROWS - LEFT
   // --------------------------------------------------
 
   List<DataRow> buildProductRows() {
@@ -447,13 +457,13 @@ class _ProductCounterSalesReportState extends State<ProductCounterSalesReport> {
         cells: [
           DataCell(
             SizedBox(
-              width: 160,
+              width: 78,
               child: Text(
                 product['Item_Name'].toString(),
                 maxLines: 3,
                 softWrap: true,
                 overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.poppins(fontSize: 13),
+                style: const TextStyle(fontSize: 14),
               ),
             ),
           ),
@@ -461,17 +471,19 @@ class _ProductCounterSalesReportState extends State<ProductCounterSalesReport> {
       );
     }).toList();
 
+    // Counter Total row
+
     rows.add(
       DataRow(
         color: WidgetStateProperty.all(Colors.indigo.shade50),
-        cells: [
+        cells: const [
           DataCell(
             Text(
               'Counter Total',
-              style: GoogleFonts.poppins(
+              style: TextStyle(
                 fontWeight: FontWeight.bold,
                 color: Colors.indigo,
-                fontSize: 13,
+                fontSize: 14,
               ),
             ),
           ),
@@ -483,7 +495,7 @@ class _ProductCounterSalesReportState extends State<ProductCounterSalesReport> {
   }
 
   // --------------------------------------------------
-  // COUNTER TABLE - MIDDLE SCROLLABLE
+  // 10. COUNTER ROWS - MIDDLE
   // --------------------------------------------------
 
   List<DataRow> buildCounterRows(double counterColumnWidth) {
@@ -494,23 +506,19 @@ class _ProductCounterSalesReportState extends State<ProductCounterSalesReport> {
         cells: counterIds.isEmpty
             ? [const DataCell(Text('-'))]
             : counterIds.map((counterId) {
-                final amount =
-                    productCounterSales[productId]?[counterId] ?? 0.0;
+                final amount = productCounterSales[productId]?[counterId] ?? 0;
 
                 return DataCell(
-                  Container(
-                    width: counterColumnWidth,
+                  Align(
                     alignment: Alignment.centerRight,
-                    child: Text(
-                      formatAmount(amount),
-                      textAlign: TextAlign.right,
-                      style: GoogleFonts.poppins(fontSize: 13),
-                    ),
+                    child: Text(formatAmount(amount)),
                   ),
                 );
               }).toList(),
       );
     }).toList();
+
+    // Counter Total row
 
     rows.add(
       DataRow(
@@ -519,17 +527,9 @@ class _ProductCounterSalesReportState extends State<ProductCounterSalesReport> {
             ? [const DataCell(Text('-'))]
             : counterIds.map((counterId) {
                 return DataCell(
-                  Container(
-                    width: counterColumnWidth,
+                  Align(
                     alignment: Alignment.centerRight,
-                    child: Text(
-                      formatAmount(counterTotals[counterId] ?? 0.0),
-                      textAlign: TextAlign.right,
-                      style: GoogleFonts.poppins(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 13,
-                      ),
-                    ),
+                    child: Text(formatAmount(counterTotals[counterId] ?? 0)),
                   ),
                 );
               }).toList(),
@@ -540,7 +540,7 @@ class _ProductCounterSalesReportState extends State<ProductCounterSalesReport> {
   }
 
   // --------------------------------------------------
-  // PRODUCT TOTAL TABLE - RIGHT STATIC
+  // 11. PRODUCT TOTAL ROWS - RIGHT
   // --------------------------------------------------
 
   List<DataRow> buildProductTotalRows() {
@@ -552,19 +552,11 @@ class _ProductCounterSalesReportState extends State<ProductCounterSalesReport> {
           DataCell(
             Align(
               alignment: Alignment.centerRight,
-              child: SizedBox(
-                width: 120,
-                child: Text(
-                  formatAmount(productTotals[productId] ?? 0.0),
-                  textAlign: TextAlign.right,
-                  maxLines: 1,
-                  softWrap: false,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.poppins(
-                    fontWeight: FontWeight.bold,
-                    color: Colors.indigo,
-                    fontSize: 13,
-                  ),
+              child: Text(
+                formatAmount(productTotals[productId] ?? 0),
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: Colors.indigo,
                 ),
               ),
             ),
@@ -572,6 +564,8 @@ class _ProductCounterSalesReportState extends State<ProductCounterSalesReport> {
         ],
       );
     }).toList();
+
+    // Grand Total row
 
     rows.add(
       DataRow(
@@ -582,11 +576,9 @@ class _ProductCounterSalesReportState extends State<ProductCounterSalesReport> {
               alignment: Alignment.centerRight,
               child: Text(
                 formatAmount(grandTotal),
-                textAlign: TextAlign.right,
-                style: GoogleFonts.poppins(
+                style: const TextStyle(
                   fontWeight: FontWeight.bold,
                   color: Colors.indigo,
-                  fontSize: 13,
                 ),
               ),
             ),
@@ -599,29 +591,26 @@ class _ProductCounterSalesReportState extends State<ProductCounterSalesReport> {
   }
 
   // --------------------------------------------------
-  // MAIN SALES TABLE - THREE PART DESIGN
+  // 12. MAIN SALES TABLE + DONUT CHART
   // --------------------------------------------------
 
   Widget buildSalesTable() {
     return LayoutBuilder(
       builder: (context, constraints) {
-        const double leftWidth = 180;
-        const double rightWidth = 140;
+        // Dynamic Counter Column Width
 
-        final double availableMiddleWidth =
-            (constraints.maxWidth - leftWidth - rightWidth)
-                .clamp(120.0, double.infinity)
-                .toDouble();
+        final double availableCounterWidth = constraints.maxWidth - 120 - 125;
 
-        // Minimum width for each counter column.
-        final double counterColumnWidth = counterIds.isEmpty
-            ? availableMiddleWidth
-            : (availableMiddleWidth - 24) / counterIds.length;
+        final double calculatedWidth = counterIds.isEmpty
+            ? 120
+            : (availableCounterWidth - 8 - ((counterIds.length - 1) * 4)) /
+                  counterIds.length;
 
-        final double middleTableWidth = availableMiddleWidth;
+        final double counterColumnWidth = calculatedWidth < 120
+            ? 120
+            : calculatedWidth;
 
         return Container(
-          width: double.infinity,
           margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
           padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
@@ -636,61 +625,50 @@ class _ProductCounterSalesReportState extends State<ProductCounterSalesReport> {
             child: SingleChildScrollView(
               controller: verticalController,
               scrollDirection: Axis.vertical,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // ------------------------------------
-                  // LEFT: PRODUCTS - STATIC
-                  // ------------------------------------
+                  // TABLE
 
-                  SizedBox(
-                    width: leftWidth,
-                    child: DataTable(
-                      headingRowColor: WidgetStateProperty.all(
-                        Colors.indigo.shade50,
-                      ),
-                      border: TableBorder.all(color: Colors.grey.shade300),
-                      columnSpacing: 0,
-                      horizontalMargin: 0,
-                      headingRowHeight: 65,
-                      dataRowMinHeight: 65,
-                      dataRowMaxHeight: 65,
-                      columns: const [
-                        DataColumn(
-                          columnWidth: FixedColumnWidth(90),
-                          label: SizedBox(
-                            width: 160,
-                            child: Text(
-                              'Products',
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 13,
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // LEFT: PRODUCTS - STATIC
+
+                      SizedBox(
+                        width: 150,
+                        child: DataTable(
+                          headingRowColor: WidgetStateProperty.all(
+                            Colors.indigo.shade50,
+                          ),
+                          border: TableBorder.all(color: Colors.grey.shade300),
+                          columnSpacing: 0,
+                          horizontalMargin: 4,
+                          headingRowHeight: 45,
+                          dataRowMinHeight: 40,
+                          dataRowMaxHeight: 40,
+                          columns: const [
+                            DataColumn(
+                              columnWidth: FixedColumnWidth(142),
+                              label: Text(
+                                'Products',
+                                style: TextStyle(fontWeight: FontWeight.bold),
                               ),
                             ),
-                          ),
+                          ],
+                          rows: buildProductRows(),
                         ),
-                      ],
-                      rows: buildProductRows(),
-                    ),
-                  ),
+                      ),
 
-                  // ------------------------------------
-                  // MIDDLE: COUNTERS - HORIZONTAL SCROLL
-                  // ------------------------------------
-                  Expanded(
-                    child: Scrollbar(
-                      controller: horizontalController,
-                      thumbVisibility: true,
-                      trackVisibility: true,
-                      scrollbarOrientation: ScrollbarOrientation.bottom,
-                      child: SingleChildScrollView(
-                        controller: horizontalController,
-                        scrollDirection: Axis.horizontal,
-                        child: SizedBox(
-                          width: middleTableWidth,
-                          child: ClipRect(
+                      // MIDDLE: COUNTERS - HORIZONTAL SCROLL
+                      Expanded(
+                        child: Scrollbar(
+                          controller: horizontalController,
+                          thumbVisibility: true,
+                          trackVisibility: true,
+                          child: SingleChildScrollView(
+                            controller: horizontalController,
+                            scrollDirection: Axis.horizontal,
                             child: DataTable(
                               headingRowColor: WidgetStateProperty.all(
                                 Colors.indigo.shade50,
@@ -700,9 +678,9 @@ class _ProductCounterSalesReportState extends State<ProductCounterSalesReport> {
                               ),
                               columnSpacing: 4,
                               horizontalMargin: 4,
-                              headingRowHeight: 65,
-                              dataRowMinHeight: 65,
-                              dataRowMaxHeight: 65,
+                              headingRowHeight: 45,
+                              dataRowMinHeight: 40,
+                              dataRowMaxHeight: 40,
                               columns: counterIds.isEmpty
                                   ? [
                                       const DataColumn(
@@ -715,13 +693,10 @@ class _ProductCounterSalesReportState extends State<ProductCounterSalesReport> {
                                   : assignedCounters.map((counter) {
                                       return DataColumn(
                                         numeric: false,
-                                        columnWidth: FixedColumnWidth(
-                                          counterColumnWidth,
-                                        ),
                                         label: SizedBox(
                                           width: counterColumnWidth,
                                           child: Align(
-                                            alignment: Alignment.centerRight,
+                                            alignment: Alignment.centerLeft,
                                             child: Text(
                                               counter['Counter_Name']
                                                   .toString(),
@@ -729,9 +704,8 @@ class _ProductCounterSalesReportState extends State<ProductCounterSalesReport> {
                                               softWrap: true,
                                               overflow: TextOverflow.ellipsis,
                                               textAlign: TextAlign.left,
-                                              style: GoogleFonts.poppins(
+                                              style: const TextStyle(
                                                 fontWeight: FontWeight.bold,
-                                                fontSize: 13,
                                               ),
                                             ),
                                           ),
@@ -743,47 +717,90 @@ class _ProductCounterSalesReportState extends State<ProductCounterSalesReport> {
                           ),
                         ),
                       ),
-                    ),
-                  ),
 
-                  // ------------------------------------
-                  // RIGHT: PRODUCT TOTAL - STATIC
-                  // ------------------------------------
-                  SizedBox(
-                    width: rightWidth,
-                    child: DataTable(
-                      headingRowColor: WidgetStateProperty.all(
-                        Colors.indigo.shade50,
-                      ),
-                      border: TableBorder.all(color: Colors.grey.shade300),
-                      columnSpacing: 0,
-                      horizontalMargin: 4,
-                      headingRowHeight: 65,
-                      dataRowMinHeight: 65,
-                      dataRowMaxHeight: 65,
-                      columns: const [
-                        DataColumn(
-                          columnWidth: FixedColumnWidth(132),
-                          numeric: false,
-                          label: SizedBox(
-                            width: 132,
-                            child: Align(
-                              alignment: Alignment.centerRight,
-                              child: Text(
-                                'Product Total',
-                                textAlign: TextAlign.right,
-                                style: TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  color: Colors.indigo,
-                                  fontSize: 13,
+                      // RIGHT: PRODUCT TOTAL - STATIC
+                      SizedBox(
+                        width: 125,
+                        child: DataTable(
+                          headingRowColor: WidgetStateProperty.all(
+                            Colors.indigo.shade50,
+                          ),
+                          border: TableBorder.all(color: Colors.grey.shade300),
+                          columnSpacing: 0,
+                          horizontalMargin: 4,
+                          headingRowHeight:45,
+                          dataRowMinHeight: 40,
+                          dataRowMaxHeight: 40,
+                          columns: const [
+                            DataColumn(
+                              columnWidth: FixedColumnWidth(117),
+                              numeric: false,
+                              label: Align(
+                                alignment: Alignment.centerRight,
+                                child: Text(
+                                  'Product Total',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    color: Colors.indigo,
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
+                          ],
+                          rows: buildProductTotalRows(),
                         ),
-                      ],
-                      rows: buildProductTotalRows(),
+                      ),
+                    ],
+                  ),
+
+                  // DONUT CHART SECTION
+                  const SizedBox(height: 10),
+                  // const Divider(),
+
+                  // FIRST CHART HEADING
+                  const Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      'Counter Sales Analysis',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.indigo,
+                      ),
                     ),
+                  ),
+
+                  const SizedBox(height: 4),
+
+                  // COUNTER WISE DONUT CHART
+                  CounterWiseDonutChart(
+                    assignedCounters: assignedCounters,
+                    counterTotals: counterTotals,
+                    grantTotal: grandTotal,
+                  ),
+
+                  // const Divider(),
+
+                  // SECOND CHART HEADING
+                  const Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      'Product Sales Analysis',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.indigo,
+                      ),
+                    ),
+                  ),
+
+                  const SizedBox(height: 4),
+
+                  // PRODUCT WISE DONUT CHART
+                  ProductWiseDonutChartBM(
+                    products: products,
+                    productTotals: productTotals,
+                    grantTotal: grandTotal,
                   ),
                 ],
               ),
@@ -795,7 +812,7 @@ class _ProductCounterSalesReportState extends State<ProductCounterSalesReport> {
   }
 
   // --------------------------------------------------
-  // MAIN BUILD
+  // 13. MAIN BUILD
   // --------------------------------------------------
 
   @override
@@ -806,10 +823,7 @@ class _ProductCounterSalesReportState extends State<ProductCounterSalesReport> {
         backgroundColor: Colors.indigo,
         foregroundColor: Colors.white,
         elevation: 0,
-        title: Text(
-          'Product Counter Sales',
-          style: GoogleFonts.poppins(fontSize: 20, fontWeight: FontWeight.w600),
-        ),
+        title: const Text('Product Counter Sales'),
       ),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -820,14 +834,8 @@ class _ProductCounterSalesReportState extends State<ProductCounterSalesReport> {
             child: isLoading
                 ? const Center(child: CircularProgressIndicator())
                 : counterIds.isEmpty
-                ? Center(
-                    child: Text(
-                      'No counters assigned to this Branch Manager',
-                      style: GoogleFonts.poppins(
-                        fontSize: 14,
-                        color: Colors.grey,
-                      ),
-                    ),
+                ? const Center(
+                    child: Text('No counters assigned to this Branch Manager'),
                   )
                 : buildSalesTable(),
           ),

@@ -322,6 +322,19 @@ REFERENCES Users(User_Id)
 
     return records;
   }
+  // Get All Active Products
+Future<List<Map<String, dynamic>>> getActiveItemsMenu() async {
+  final db = await database;
+
+  final records = await db.query(
+    'Items_Menu',
+    where: 'Is_Active = ?',
+    whereArgs: [1],
+    orderBy: 'Item_Name ASC',
+  );
+
+  return records;
+}
 
   // Get Logged-in User Counter Name
   Future<String?> getUserCounterName(int userId) async {

@@ -26,6 +26,8 @@ class _SalesAnalysisPageState extends State<SalesAnalysisPage> {
 
   // Branch Manager data
   List<Map<String, dynamic>> branchData = [];
+  // Active Products
+  List<Map<String, dynamic>> activeProducts = [];
 
   @override
   void initState() {
@@ -109,6 +111,15 @@ class _SalesAnalysisPageState extends State<SalesAnalysisPage> {
       );
 
       debugPrint('Sales records: ${result.length}');
+      // 2. Get All Active Products
+
+      final products = await service.getActiveItemsMenu();
+
+      debugPrint('Active Products Count: ${products.length}');
+
+      for (var product in products) {
+        debugPrint('Active Product: ${product['Item_Name']}');
+      }
 
       // 2. Get Branch Manager Names
       final branches = await service.getSalesMatrixBranches(widget.counterIds);
@@ -133,6 +144,7 @@ class _SalesAnalysisPageState extends State<SalesAnalysisPage> {
       setState(() {
         salesData = result;
         branchData = branches;
+          activeProducts = products;
         isLoading = false;
       });
 
@@ -291,9 +303,10 @@ class _SalesAnalysisPageState extends State<SalesAnalysisPage> {
                               ProductBranchSalesTable(
                                 salesData: salesData,
                                 branchData: branchData,
+                                activeProducts: activeProducts,
                               ),
 
-                              const SizedBox(height: 15),
+                              const SizedBox(height: 10),
 
                               // 2. DONUT CHART
                               const Text(
@@ -305,7 +318,7 @@ class _SalesAnalysisPageState extends State<SalesAnalysisPage> {
                                 ),
                               ),
 
-                              const SizedBox(height: 15),
+                              const SizedBox(height: 4),
 
                               Productwisedonutchart(
                                 salesData: salesData,

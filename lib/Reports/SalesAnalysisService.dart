@@ -23,4 +23,8 @@ class SalesAnalysisService {
   ) async {
     return await dbHelper.getSalesMatrixBranches(counterIds);
   }
+  // Get All Active Products
+Future<List<Map<String, dynamic>>> getActiveItemsMenu() async {
+  return await dbHelper.getActiveItemsMenu();
+}
 }

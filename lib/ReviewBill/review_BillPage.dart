@@ -1,6 +1,7 @@
 import 'package:billbuddy/ReviewBill/quantity_dialog.dart';
 import 'package:billbuddy/ReviewBill/review_BillList.dart';
 import 'package:billbuddy/ReviewBill/review_BillService.dart';
+import 'package:billbuddy/Sounds/achievement_sound.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -133,6 +134,11 @@ Future<void> editItemQuantity(Map<String, dynamic> item) async {
         userId: widget.userId,
         
       );
+      // Play achievement sound if bill amount >= 1000
+      if(totalAmount >= 1000){
+        await AchievementSound.play();
+         
+      }
 
       if (!mounted) return;
 
