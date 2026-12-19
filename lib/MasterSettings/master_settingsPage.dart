@@ -3,8 +3,10 @@ import 'package:billbuddy/DatabaseTable/database_table.dart';
 import 'package:billbuddy/ItemMenu/item_menu_page.dart';
 import 'package:billbuddy/PaymentMode/paymentModeList.dart';
 import 'package:billbuddy/UserManagement/userManagement.dart';
+import 'package:billbuddy/backup_page.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:googleapis/alloydb/v1.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class MasterSettingsPage extends StatefulWidget {
@@ -175,9 +177,35 @@ class _MasterSettingsPageState extends State<MasterSettingsPage> {
                     Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (context) => UserManagement(
-                          loggedInUserTypeId: userTypeId!,
-                        ),
+                        builder: (context) =>
+                            UserManagement(loggedInUserTypeId: userTypeId!),
+                      ),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 12),
+
+              // Backup Settings Tile
+              Card(
+                child: ListTile(
+                  leading: CircleAvatar(
+                    radius: 20,
+                    backgroundColor: const Color.fromARGB(255, 237, 237, 237),
+                    child: const Icon(
+                      Icons.backup,
+                      color: Colors.indigo,
+                      size: 25,
+                    ),
+                  ),
+                  title: const Text('Backup Settings'),
+                  subtitle: const Text('Create and view database backups'),
+                  trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) =>  const BackupPage(),
                       ),
                     );
                   },

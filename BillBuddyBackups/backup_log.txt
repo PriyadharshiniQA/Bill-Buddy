@@ -1,0 +1,20 @@
+[2026-12-19 14:26:29.143006] Scheduled backup started.
+[2026-12-19 14:26:29.146328] BACKUP FAILED: Exception: Google Drive is not connected. Please login through BillBuddy.
+[2026-12-19 14:26:29.151895] #0      main (package:billbuddy/backup_runner.dart:50)
+<asynchronous suspension>
+
+[2026-12-19 14:27:05.448799] Scheduled backup started.
+[2026-12-19 14:27:05.451130] BACKUP FAILED: Exception: Google Drive is not connected. Please login through BillBuddy.
+[2026-12-19 14:27:05.465573] #0      main (package:billbuddy/backup_runner.dart:50)
+<asynchronous suspension>
+
+[2026-12-19 14:30:33.117493] Scheduled backup started.
+[2026-12-19 14:30:33.119855] BACKUP FAILED: Exception: Google Drive is not connected. Please login through BillBuddy.
+[2026-12-19 14:30:33.130718] #0      main (package:billbuddy/backup_runner.dart:50)
+<asynchronous suspension>
+
+[2026-12-19 14:31:46.686050] Scheduled backup started.
+[2026-12-19 14:31:46.687424] BACKUP FAILED: Exception: Google Drive is not connected. Please login through BillBuddy.
+[2026-12-19 14:31:46.700065] #0      main (package:billbuddy/backup_runner.dart:50)
+<asynchronous suspension>
+
